@@ -1493,7 +1493,7 @@ function arudUnits(str, folk) {
 function halfOpt(units) { const o = []; units.forEach(u => { for (let k = 0; k < u.sym.length; k++) o.push(!!u.opt); }); return o; }
 function halfSym(units) {
   let s = units.map(u => u.sym).join('');
-  if (s.endsWith('/')) s = s.slice(0, -1) + '0'; // الروي المتحرك آخر الشطر يُشبع
+  if (s.endsWith('/')) s += '0'; // الروي المتحرك آخر الشطر يُشبع: ينضاف له ساكن (لِ تصير لِيْ)
   return s;
 }
 // يطابق أبيات القصيدة (كل بيت شطر أو شطرين) على كل الأوزان، ويرجّع الأقرب مع البدائل
