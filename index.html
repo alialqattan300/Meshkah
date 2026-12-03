@@ -365,6 +365,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
             <button type="button" data-v="fasih" aria-pressed="false">فصيح</button>
             <button type="button" data-v="nabati" aria-pressed="false">شعبي</button>
           </div>
+          <select id="poemMeter" aria-label="الوزن"><option value="">الوزن: حدّده بنفسك</option></select>
           <button class="btn primary" id="poemGo" type="button">زِن الشعر</button>
           <button class="btn ghost" id="poemCopy" type="button" hidden>انسخ التقطيع</button>
         </div>
@@ -1274,12 +1275,12 @@ const FOLK_METERS = [
   { n: 'الموشح', g: 1, t: 'فاعلاتن فاعلاتن فاعلات', alt: 'فاعلاتن فاعلاتن فاعلن', d: 'من الرمل، وزنه في الفصيح «فاعلاتن فاعلاتن فاعلن». قديم يرجع لأواخر القرن الثالث الهجري، واستخدمه الشعبيون في الرثاء والمديح والهجاء، وكانوا يوشحون به الفصل عقب كل قصيدة. نموذجاه: فاعلاتن فاعلاتن فاعلن (بالحذف)، وفاعلاتن فاعلاتن فاعلات (بالقصر).', ex: ['يا إلهي بالرسول ونوره', 'غايب الإسلام عجّل اظهوره'] },
   { n: 'الشبكة', g: 1, t: 'فاعلاتن فاعلاتن', alt: 'فاعلاتن فاعلاتن فاعلاتن فاعلاتن', d: 'من مجزوء الرمل، من الأوزان المعروفة انتشر أواخر القرن التاسع عشر. أول من نظم عليه الشاعران الملا كامل والحاج زاير. يكتب ثنائي (فاعلاتن فاعلاتن) ورباعي (فاعلاتن فاعلاتن فاعلاتن فاعلاتن).', ex: ['بالسهم ممرود جبده و الحجر صوب جبينه', 'امن المهر طاح اعله وجهه و عالمخيم دار عينه'] },
   { n: 'الهجري', g: 1, t: 'فاعلاتن فاعلاتن فاعلاتن فاعلات', d: 'من الرمل، من الأوزان القديمة يرجع للسنة الثالثة للهجرة، وسمي الهجري تيمناً بهجرة الرسول (ص) والأنشودة «طلع البدر علينا».', ex: ['من بعد الله ورسوله يا علي جر القلم', 'و اليقرله بالإمامة من عذاب الله سلم'] },
-  { n: 'الشيعي', g: 1, t: 'فاعلاتن فاعلاتن فاعلاتن', d: 'من الرمل، سمي بهذا الاسم انتساباً للأبيات المعروفة «شيعتي مهما شربتم عذب ماءٍ فاذكروني». يكتب رباعي وعمودي. وزن مركب: الشبكة + الشبكة.', of: 'شبكة + شبكة', ex: ['يا علي لو ما يمينك باب خيبر من دحاها', 'لون ما يسرك ما رف ملة الهادي لواها'] },
+  { n: 'الشيعي', g: 1, t: 'فاعلاتن فاعلاتن فاعلاتن فاعلاتن', d: 'من الرمل، سمي بهذا الاسم انتساباً للأبيات المعروفة «شيعتي مهما شربتم عذب ماءٍ فاذكروني». يكتب رباعي وعمودي. وزن مركب: الشبكة + الشبكة.', of: 'شبكة + شبكة', ex: ['يا علي لو ما يمينك باب خيبر من دحاها', 'لون ما يسرك ما رف ملة الهادي لواها'] },
   { n: 'المثلث', g: 1, t: 'فاعلاتن فاعلاتن فاعلاتن', d: 'مطابق لبحر الرمل الفصيح، سماه شعراء العامة المثلث لعدم خضوع أجزائه للعلل والزحاف. من الأوزان المنبرية، انتشر أواخر القرن التاسع عشر.' },
   { n: 'التجليبة', g: 2, t: 'مفاعيلن مفاعيلن مفاعيلن', d: 'من الهزج، له شعبية واسعة لسلاسته في الأداء والبناء، نسبة لأول قصيدة كتبت عليه «أجلبنك يليلي ألف تجليبة». كثير الاستخدام بالوسط الحسيني، وينظم على ٣٤ نموذج، رباعي وعمودي.', ex: ['اجت زينب الحره المعصب ابيدها', 'تهلهل والهلاهل لبن والدها'] },
-  { n: 'النصاري', g: 2, t: 'مفاعيلن مفاعيلن مفاعيل', d: 'مشتق من الهزج (وبعض العروضيين يقول من الوافر). من الأوزان المنبرية، انتشر في النصف الثاني من القرن التاسع عشر، نسبة للشيخ محمد بن نصار. غالباً يستخدم بالنعي. مطابق للأبوذية.', same: 'الأبوذية', ex: ['تحسر ويل قلبي و جذب ونه', 'و من الماي آه انقطع ظنه'] },
+  { n: 'النصاري', g: 2, t: 'مفاعيلن مفاعيلن فعولن', alt: 'مفاعيلن مفاعيلن مفاعيل', d: 'مشتق من الهزج (وبعض العروضيين يقول من الوافر). من الأوزان المنبرية، انتشر في النصف الثاني من القرن التاسع عشر، نسبة للشيخ محمد بن نصار. غالباً يستخدم بالنعي. مطابق للأبوذية.', same: 'الأبوذية', ex: ['تحسر ويل قلبي و جذب ونه', 'و من الماي آه انقطع ظنه'] },
   { n: 'الطويل', g: 2, t: 'مفاعيلن مفاعيلن مفاعيلن مفاعيلن', more: ['مستفعلن مفعولان مفاعيلن مفاعيلن'], z: ['الخرم: مفاعيلن تصير مفعولن (/٥/٥/٥)، وتجي بأي تفعيلة بالشعبي', 'القبض: مفاعيلن تصير مفاعلن (//٥//٥)', 'الكف: مفاعيلن تصير مفاعيلُ (//٥/٥/)', 'صدر بزحاف: مستفعلن مفعولان (مثل «زينب لفت يم احسين»)'], d: 'مشتق من الهزج رباعي التفعيلة، ويختلف تماماً عن الطويل الفصيح ولا يشبهه إلا بالاسم. من الأوزان المنبرية انتشر أوائل القرن العشرين، ويكتب رباعي وعمودي.', ex: ['علي عالي اعله كل عالي .. علي يموكل من الرب', 'علي ما نصيبك منصوب .. لاكن بالنص امنصب'] },
-  { n: 'الأبوذية', g: 2, t: 'مفاعيلن مفاعيلن فعولن', d: 'من الهزج، من أكثر الأوزان الشعبية انتشاراً. تنظم بأربعة أشطر: الثلاثة الأولى تنتهي بكلمة متشابهة باللفظ مختلفة بالمعنى (الجناس)، والرابع ينتهي بكلمة آخرها «يه» ويسمى القفل أو الرباط. مطابقة للنصاري.', same: 'النصاري', ex: ['حنينك يا قلب إلمن تحنه', 'على العريس اللي ابدمه تحنه'] },
+  { n: 'الأبوذية', g: 2, t: 'مفاعيلن مفاعيلن فعولن', more: ['مفاعيلن مفاعيلن فعولان', 'مفاعيلن مفعولان فعلان'], d: 'من الهزج، من أكثر الأوزان الشعبية انتشاراً. تنظم بأربعة أشطر: الثلاثة الأولى تنتهي بكلمة متشابهة باللفظ مختلفة بالمعنى (الجناس)، والرابع ينتهي بكلمة آخرها «يه» ويسمى القفل أو الرباط. مطابقة للنصاري.', same: 'النصاري', ex: ['حنينك يا قلب إلمن تحنه', 'على العريس اللي ابدمه تحنه'] },
   { n: 'القصير', g: 2, t: '', d: 'ذكره الكتاب ضمن الأوزان المشتقة من الهزج بدون تفصيل ولا تفعيلات.' },
   { n: 'الزهيري', g: 3, t: 'مستفعلن فاعلن مستفعلن فاعلن', d: 'من البسيط، كثير الانتشار، ولا يختلف عن النايل (الموال). يكتب غالباً بسبعة أشطر: الثلاثة الأولى جناس واحد، والثلاثة اللي بعدها جناس ثاني، والسابع يرجع لجناس الأولى.', same: 'النايل', ex: ['أنشد على حسين اخوبه هاعدل هامات', 'لمن وردني الخبر روحي ابحزن هامات'] },
   { n: 'جلمة ونص', g: 3, t: 'مستفعلن مفعولات', alt: 'مستفعلن مفعولن', d: 'من المنسرح، انتشر أواخر القرن التاسع عشر، وقريب من الحدي. ينظم على نموذجين: مستفعلن مفعولات، ومستفعلن مفعولن.', ex: ['منك رحت يمحمد .. سومي رحت غالي السوم', 'رديت إلك يمحمد .. من هظمني بس ارسوم'] },
@@ -1372,6 +1373,7 @@ const FEET = {
   'مفعولان': [['/0/0/00', 'مفعولانْ', 'سالمة'], ['//0/00', 'فعولانْ', 'خبن']],
   'مستفعلاتن': [['/0/0//0/0', 'مستفعلاتن', 'ترفيل'], ['//0//0/0', 'متفعلاتن', 'خبن وترفيل']],
   'مستفعلاتان': [['/0/0//0/00', 'مستفعلاتانْ', 'تسبيغ'], ['//0//0/00', 'متفعلاتانْ', 'خبن وتسبيغ']],
+  'فعولان': [['//0/00', 'فعولانْ', 'سالمة'], ['/0/00', 'عولانْ', 'خرم']],
   'فعلان': [['/0/00', 'فعْلانْ', 'سالمة'], ['///00', 'فعِلانْ', 'خبن']],
   'فعل': [['//0', 'فعَلْ', 'سالمة'], ['/00', 'فعْلْ', 'سالمة']],
 };
@@ -1434,7 +1436,7 @@ function meterForms() {
   return METER_FORMS = METER_FORMS.filter(Boolean);
 }
 // أقل كلفة لمطابقة رموز s على مخطط الوزن (تبديل أو زيادة أو نقص رمز = 10، الزحاف = 1)، مع التفعيلات اللي طلعت
-const EDIT = 10;
+const EDIT = 10, MOVE = 2;
 // opt: الرموز اللي ممكن تسقط بالإلقاء (حرف مد يتقصّر). بالشعر الشعبي إسقاطها رخيص، وإشباع حركة (زيادة ساكن) كلفته أقل من الخطأ
 function matchForm(s, f, opt) {
   const m = s.length, N = f.nodes.length, INF = 1e9, folk = f.kind === 'شعبي';
@@ -1447,21 +1449,26 @@ function matchForm(s, f, opt) {
       const d = D[p][u]; if (d >= INF) continue;
       if (p < m && d + insCost(p) < D[p + 1][u]) { D[p + 1][u] = d + insCost(p); P[p + 1][u] = { p, u, e: null, op: insCost(p) < 5 ? 'soft' : 'ins' }; }
       for (const e of f.nodes[u].out) {
-        if (p < m) { const c = d + e.cost + (s[p] === e.ch || s[p] === '?' ? 0 : EDIT); if (c < D[p + 1][e.to]) { D[p + 1][e.to] = c; P[p + 1][e.to] = { p, u, e, op: s[p] === e.ch || s[p] === '?' ? 'ok' : 'sub' }; } }
+        if (p < m) {
+          // بالإلقاء الشعبي الساكن الثاني من ساكنين متتاليين يتحرك (گُوْمْ يا = گومِ يا: /٥٥ تصير /٥/)
+          const same = s[p] === e.ch || s[p] === '?', move = !same && folk && s[p] === '0' && e.ch === '/' && p > 0 && s[p - 1] === '0';
+          const c = d + e.cost + (same ? 0 : move ? MOVE : EDIT);
+          if (c < D[p + 1][e.to]) { D[p + 1][e.to] = c; P[p + 1][e.to] = { p, u, e, op: same ? 'ok' : move ? 'move' : 'sub' }; }
+        }
         const c2 = d + e.cost + delCost(e); if (c2 < D[p][e.to]) { D[p][e.to] = c2; P[p][e.to] = { p, u, e, op: delCost(e) < EDIT ? 'long' : 'del' }; }
       }
     }
   }
   const cost = D[m][f.end]; if (cost >= INF) return null;
   // نرجع بالمسار: لكل تفعيلة، الصيغة اللي اختارها ومدى رموزها بالبيت
-  const feet = f.slots.map(() => ({ v: null, a: m, b: 0, errs: 0, soft: 0, long: 0 }));
+  const feet = f.slots.map(() => ({ v: null, a: m, b: 0, errs: 0, soft: 0, long: 0, move: 0 }));
   let p = m, u = f.end, lastSlot = f.slots.length - 1;
   while (P[p][u]) {
     const st = P[p][u];
     const slot = st.e ? st.e.slot : lastSlot;
     const ft = feet[slot]; if (st.e) ft.v = st.e.v;
     if (st.op !== 'del' && st.op !== 'long') { ft.a = Math.min(ft.a, st.p); ft.b = Math.max(ft.b, st.p + 1); }
-    if (st.op === 'soft') ft.soft++; else if (st.op === 'long') ft.long++; else if (st.op !== 'ok') ft.errs++;
+    if (st.op === 'soft') ft.soft++; else if (st.op === 'long') ft.long++; else if (st.op === 'move') ft.move++; else if (st.op !== 'ok') ft.errs++;
     lastSlot = slot; p = st.p; u = st.u;
   }
   let pos = 0; feet.forEach(ft => { if (ft.b <= ft.a) { ft.a = ft.b = pos; } pos = ft.b; });
@@ -1493,35 +1500,41 @@ function arudUnits(str, folk) {
 function halfOpt(units) { const o = []; units.forEach(u => { for (let k = 0; k < u.sym.length; k++) o.push(!!u.opt); }); return o; }
 function halfSym(units) {
   let s = units.map(u => u.sym).join('');
-  if (s.endsWith('/')) s = s.slice(0, -1) + '0'; // الروي المتحرك آخر الشطر يُشبع
+  if (s.endsWith('/')) s += '0'; // الروي المتحرك آخر الشطر يُشبع: ينضاف له ساكن (لِ تصير لِيْ)
   return s;
 }
 // يطابق أبيات القصيدة (كل بيت شطر أو شطرين) على كل الأوزان، ويرجّع الأقرب مع البدائل
-function scanPoem(verses, prefer) {
-  const forms = meterForms();
-  const prep = folk => verses.map(v => (v.halves || []).filter(h => h && h.arudi).map(h => ({ h, units: arudUnits(h.arudi, folk) })));
+// only: «اسم الوزن|فصيح أو شعبي» إذا المستخدم اختار الوزن بنفسه
+// كل شطر ممكن يجي بأكثر من قراءة (alts): نطق اللهجة يختلف، وكل وزن ياخذ القراءة اللي تركب عليه
+function scanPoem(verses, prefer, only) {
+  const forms = meterForms().filter(f => !only || f.name + '|' + f.kind === only);
+  const readings = h => [h.arudi, ...(Array.isArray(h.alts) ? h.alts : [])].filter(a => typeof a === 'string' && a.trim()).slice(0, 3);
+  const prep = folk => verses.map(v => (v.halves || []).filter(h => h && h.arudi).map(h => ({ h, rs: readings(h).map((a, k) => ({ a, k, units: arudUnits(a, folk) })) })));
   const vsFasih = prep(false), vsFolk = prep(true);
+  const ALT = 0.3; // القراءة الثانية والثالثة تتأخر شوي عن الأولى
+  const fit = (units, f) => matchForm(halfSym(units), f, halfOpt(units));
   const perForm = [];
   const vs = vsFasih;
   for (const f of forms) {
     const bests = [];
     for (const halves of (f.kind === 'شعبي' ? vsFolk : vsFasih)) {
       let best = null;
-      // 1) كل شطر لحاله على تفعيلات الوزن
-      const each = halves.map(x => matchForm(halfSym(x.units), f, halfOpt(x.units)));
-      if (each.every(Boolean)) best = { cost: each.reduce((a, r) => a + r.cost, 0), mode: 'halves', parts: halves.map((x, i) => ({ units: x.units, r: each[i], h: x.h })) };
+      // 1) كل شطر لحاله على تفعيلات الوزن، بأقرب قراءة له
+      const each = halves.map(x => x.rs.map(rd => ({ rd, r: fit(rd.units, f) })).filter(o => o.r).sort((a, b) => a.r.cost + a.rd.k * ALT - b.r.cost - b.rd.k * ALT)[0]);
+      if (each.length && each.every(Boolean)) best = { cost: each.reduce((a, o) => a + o.r.cost + o.rd.k * ALT, 0), mode: 'halves', chosen: each.map(o => o.rd.a),
+        parts: halves.map((x, i) => ({ units: each[i].rd.units, r: each[i].r, h: { ...x.h, arudi: each[i].rd.a } })) };
       // 2) سطر واحد فيه البيت كامل: نجرب نقسمه عند حدود الكلمات
-      if (halves.length === 1) {
-        const u = halves[0].units, cuts = u.map((x, i) => i).filter(i => i > 0 && u[i].word);
+      if (halves.length === 1) for (const rd of halves[0].rs) {
+        const u = rd.units, cuts = u.map((x, i) => i).filter(i => i > 0 && u[i].word);
         for (const c of cuts) {
-          const a = matchForm(halfSym(u.slice(0, c)), f, halfOpt(u.slice(0, c))), b = matchForm(halfSym(u.slice(c)), f, halfOpt(u.slice(c)));
-          if (a && b && (!best || a.cost + b.cost + 0.5 < best.cost)) best = { cost: a.cost + b.cost + 0.5, mode: 'split', parts: [{ units: u.slice(0, c), r: a, h: halves[0].h, cut: 'الصدر' }, { units: u.slice(c), r: b, h: halves[0].h, cut: 'العجز' }] };
+          const a = fit(u.slice(0, c), f), b = a && fit(u.slice(c), f), cost = a && b ? a.cost + b.cost + 0.5 + rd.k * ALT : Infinity;
+          if (a && b && (!best || cost < best.cost)) best = { cost, mode: 'split', chosen: [rd.a], parts: [{ units: u.slice(0, c), r: a, h: halves[0].h, cut: 'الصدر' }, { units: u.slice(c), r: b, h: halves[0].h, cut: 'العجز' }] };
         }
       }
       // 3) الوزن الشعبي ممكن تكون تفعيلاته للبيت كامل (الصدر والعجز مع بعض)
-      if (f.kind === 'شعبي' && halves.length === 2) {
-        const all = halves[0].units.concat(halves[1].units), r = matchForm(halfSym(all), f, halfOpt(all));
-        if (r && (!best || r.cost + 0.5 < best.cost)) best = { cost: r.cost + 0.5, mode: 'whole', parts: [{ units: all, r, h: { text: halves.map(x => x.h.text).join(' ... '), arudi: halves.map(x => x.h.arudi).join(' ') } }] };
+      if (f.kind === 'شعبي' && halves.length === 2) for (const r0 of halves[0].rs) for (const r1 of halves[1].rs) {
+        const all = r0.units.concat(r1.units), r = fit(all, f), cost = r ? r.cost + 0.5 + (r0.k + r1.k) * ALT : Infinity;
+        if (r && (!best || cost < best.cost)) best = { cost, mode: 'whole', chosen: [r0.a, r1.a], parts: [{ units: all, r, h: { text: halves.map(x => x.h.text).join(' ... '), arudi: r0.a + ' ... ' + r1.a } }] };
       }
       if (best) best.f = f;
       bests.push(best);
@@ -1557,7 +1570,7 @@ function feetOf(part, f) {
     const seg = sym.slice(ft.a, ft.b);
     const txt = units.filter((u, k) => u.sym && starts[k] >= ft.a && starts[k] < ft.b).map((u, x) => (u.word && x ? ' ' : '') + u.txt).join('');
     const v = ft.v || { sym: '', label: f.slots[i], zihaf: '' };
-    const how = [ft.soft && 'تقصير مد', ft.long && 'إشباع'].filter(Boolean).join(' و');
+    const how = [ft.soft && 'تقصير مد', ft.long && 'إشباع', ft.move && 'تحريك ساكن'].filter(Boolean).join(' و');
     return { seg: txt, sym: seg, want: v.sym, tafeela: v.label, base: f.slots[i], change: v.zihaf, ok: !ft.errs, how };
   });
 }
@@ -1644,6 +1657,17 @@ const voiceSame = (a, b) => { const n = x => x.replace(/[\s\u064B-\u0652ـ]/g, '
 $('#poemIn').addEventListener('input', () => { if (voiceTiming && !voiceSame($('#poemIn').value, voiceTiming.lines || '')) { voiceTiming = null; $('#voiceStatus').textContent = ''; } });
 
 let poemType = 'auto', lastPoem = null, poemCtl = null;
+// قائمة الأوزان: إذا الشاعر يعرف وزنه (طَوره)، البيت يتقطّع عليه بس
+(() => {
+  const sel = $('#poemMeter'), seen = new Set();
+  for (const [label, kind] of [['البحور الفصيحة', 'فصيح'], ['الأوزان الشعبية', 'شعبي']]) {
+    const g = el('optgroup', { label });
+    for (const f of meterForms()) if (f.kind === kind && !seen.has(f.name + '|' + kind)) { seen.add(f.name + '|' + kind); g.append(el('option', { value: f.name + '|' + kind, text: f.name })); }
+    sel.append(g);
+  }
+  // تغيير الوزن بعد النتيجة يعيد الحساب بدون Claude
+  sel.addEventListener('change', () => { if (lastPoem) { lastPoem.scan = scanPoem(lastPoem.verses, lastPoem.prefer || '', sel.value); renderPoem(lastPoem); } });
+})();
 $('#poemType').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; poemType = b.dataset.v; setChip('#poemType', poemType); });
 $('#poemIn').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) runPoem(); });
 $('#poemGo').addEventListener('click', () => poemCtl ? poemCtl.abort() : runPoem());
@@ -1675,16 +1699,19 @@ ${timing}
    - على كل حرف لازم حركة (َ ُ ِ) أو سكون ظاهر (ْ). حروف المد (ا و ي) اكتبها بسكون ظاهر.
    - إذا آخر الشطر متحرك فأشبعه بحرف مد ساكن.
    - للشعبي: اكتب النطق العامي الفعلي، بالتقاء الساكنين إذا اللهجة تنطقه كذا (مثل حْسِيْنْ)، ولا تزيد حركات ما تُنطق ولا تحذف حروف تُنطق.
+   - للشعبي: حركة الإتباع اللي تنزاد بالكلام بين ساكنين ما تنحسب بالوزن، فاكتب شِفْتْ ورِحْتْ وحِبَسْتْ مو شِفِتْ ورِحِتْ وحِبَسِتْ. والساكنين المتتاليين وسط البيت (گُوْمْ يا، عَاْشُوْرْ ما) خلهم ساكنين، الصفحة تعرف إن الرادود يحرّك الثاني.
+   - للشعبي: سابقة الفعل قبل ساكن (يِتْمايل، يِتْعَب) كثير تسقط بالإلقاء (تْمايل)، فحط النطقين: واحد بـ arudi والثاني بـ alts.
    - افصل بين الكلمات بمسافة.
+3) alts: إذا الشطر ينقرى بأكثر من نطق صحيح (خاصة بالشعبي: حرف ينمد أو ينقصر، ساكن بأول الكلمة يُنطق أو يسقط، همزة توصل أو تنقطع)، اكتب هنا قراءة أو قراءتين ثانيات بنفس قواعد arudi. لا تكرر arudi، وإذا ما فيه غير نطق واحد خلها [].
 <poem>
 ${raw}
 </poem>
-الشكل: {"type": "فصيح" أو "شعبي", "rhyme": "الروي ونوع القافية", "note": "ملاحظة قصيرة عن النطق إن لزم", "verses": [{"halves": [{"text": "", "arudi": ""}]}]}`, { signal: poemCtl.signal });
+الشكل: {"type": "فصيح" أو "شعبي", "rhyme": "الروي ونوع القافية", "note": "ملاحظة قصيرة عن النطق إن لزم", "verses": [{"halves": [{"text": "", "arudi": "", "alts": []}]}]}`, { signal: poemCtl.signal });
     if (!j || !Array.isArray(j.verses) || !j.verses.length) throw { code: 'invalid_json' };
     status.textContent = 'يحسب الوزن…';
     await new Promise(r => setTimeout(r, 0));
     const prefer = poemType === 'fasih' ? 'فصيح' : poemType === 'nabati' ? 'شعبي' : String(j.type || '').includes('شعبي') ? 'شعبي' : String(j.type || '').includes('فصيح') ? 'فصيح' : '';
-    j.scan = scanPoem(j.verses, prefer);
+    j.prefer = prefer; j.scan = scanPoem(j.verses, prefer, $('#poemMeter').value);
     lastPoem = j; renderPoem(j); $('#poemCopy').hidden = false; status.textContent = '';
   } catch (e) {
     console.warn(e); status.className = 'status err'; status.textContent = errText(e);
@@ -1693,7 +1720,7 @@ ${raw}
 function renderPoem(j) {
   const out = $('#poemOut'); out.textContent = '';
   const scan = j.scan || [], top = scan[0];
-  if (!top) { out.append(el('div', { class: 'pm-sum' }, el('b', { text: 'ما قدرت أطابقه على أي وزن' }), el('span', { class: 'meta', text: 'تأكد إن الأبيات كاملة، وجرّب تفصل الصدر عن العجز بـ *.' }))); return; }
+  if (!top) { out.append(el('div', { class: 'pm-sum' }, el('b', { text: $('#poemMeter').value ? 'ما قدرت أطابقه على هالوزن' : 'ما قدرت أطابقه على أي وزن' }), el('span', { class: 'meta', text: 'تأكد إن الأبيات كاملة، وجرّب تفصل الصدر عن العجز بـ *.' }))); return; }
   const f = top.f, exact = top.edits === 0;
   // أوزان ثانية تطابق بنفس الدقة (مثل البسيط والزهيري)، والأوزان القريبة
   const same = top.edits ? [] : scan.slice(1).filter(r => r.edits === 0 && Math.abs(r.total - top.total) < 4).slice(0, 3);
@@ -1712,16 +1739,16 @@ function renderPoem(j) {
     j.note && el('span', { class: 'meta', text: j.note }),
     el('p', { class: exact ? 'pm-ok' : 'pm-bad', text: exact
       ? `الوزن محسوب من الرموز: كل التفعيلات (${num(allFeet.length)}) طابقت صيغها حرف حرف.`
-      : `ما طابق أي وزن بالضبط. هذا أقرب وزن، وفيه ${num(top.edits)} ${top.edits === 1 ? 'رمز' : 'رموز'} مختلفة بـ ${num(bad)} من ${num(allFeet.length)} تفعيلات (معلّمة بالأحمر). غالباً حرف انمد أو انقصر بالنطق، راجعها.` }),
+      : $('#poemMeter').value ? `ما ركب على هالوزن بالضبط. فيه` : `ما طابق أي وزن بالضبط. هذا أقرب وزن، وفيه ${num(top.edits)} ${top.edits === 1 ? 'رمز' : 'رموز'} مختلفة بـ ${num(bad)} من ${num(allFeet.length)} تفعيلات (معلّمة بالأحمر). غالباً حرف انمد أو انقصر بالنطق، راجعها.` }),
     near.length && el('span', { class: 'meta', text: `أوزان قريبة: ${near.map(r => `${r.f.name} (${r.edits ? `فرق ${num(r.edits)}` : 'مطابق'})`).join('، ')}` })));
   // المستخدم يقدر يصحح النطق بنفسه، والوزن ينعاد حسابه فوراً بدون Claude
   const ed = el('textarea', { class: 'pm-edit', dir: 'rtl', 'aria-label': 'الكتابة العروضية' });
-  ed.value = j.verses.map(v => (v.halves || []).map(h => h.arudi || '').join(' * ')).join('\n');
+  ed.value = top.plan.map(p => (p.chosen || []).join(' * ')).join('\n');
   const reBtn = el('button', { class: 'btn ghost', type: 'button', text: 'أعد حساب الوزن' });
   reBtn.addEventListener('click', () => {
     const lines = ed.value.split('\n').map(l => l.trim()).filter(Boolean);
     j.verses = lines.map((l, i) => { const old = j.verses[i] || { halves: [] }; return { halves: l.split(/\s*\*\s*/).filter(Boolean).map((a, k) => ({ text: (old.halves[k] || {}).text || '', arudi: a })) }; });
-    j.scan = scanPoem(j.verses, top.f.kind === 'شعبي' || poemType === 'nabati' ? 'شعبي' : poemType === 'fasih' ? 'فصيح' : '');
+    j.scan = scanPoem(j.verses, top.f.kind === 'شعبي' || poemType === 'nabati' ? 'شعبي' : poemType === 'fasih' ? 'فصيح' : '', $('#poemMeter').value);
     renderPoem(j);
   });
   out.append(el('details', { class: 'pm-fix' }, el('summary', { text: 'النطق مو صح؟ عدّل الكتابة العروضية' }),
