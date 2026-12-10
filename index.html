@@ -523,6 +523,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
             <button role="tab" data-tab="summary">تلخيص</button>
             <button role="tab" data-tab="tashkeel">تشكيل</button>
             <button role="tab" data-tab="quiz">اختبار</button>
+            <button role="tab" data-tab="rawi">راوي</button>
           </nav>
           <button class="btn ghost small" id="drawerClose" aria-label="سكّر">
             <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -649,6 +650,16 @@ details.item summary { cursor: pointer; font-weight: 500; }
             </div>
             <div id="quizBox" class="quiz" hidden></div>
           </div>
+          <!-- narrator: what the rijal scholars said about the selected name -->
+          <div class="panel" data-panel="rawi" hidden>
+            <form class="row" id="rdForm">
+              <input type="search" id="rdQ" placeholder="اسم الراوي" aria-label="اسم الراوي" style="flex:1;min-width:0">
+              <button class="btn primary">ابحث</button>
+            </form>
+            <p class="hint">حدد اسم الراوي في الكتاب واضغط «الراوي»، وتطلع لك أقوال علماء الرجال فيه.</p>
+            <div class="status" id="rdStatus" role="status"></div>
+            <div id="rdOut" class="rawi-prof"></div>
+          </div>
         </div>
       </aside>
     </div>
@@ -665,6 +676,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
     <button data-act="tsh">شكّل</button>
     <button data-act="quiz">اختبرني</button>
     <button data-act="search">ابحث</button>
+    <button data-act="rawi">الراوي</button>
   </div>
   <div id="toast" hidden role="status" aria-live="polite"></div>
 </div>
@@ -1569,6 +1581,67 @@ for (const b of $('#rawiV').querySelectorAll('button')) b.addEventListener('clic
   for (const o of $('#rawiV').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b));
   rawiSearch();
 });
+/* the reader's «الراوي» panel: select a narrator's name in any book and see the scholars' rulings */
+const RD_LEAD = new Set(['عن', 'و', 'وعن', 'حدثنا', 'حدثني', 'اخبرنا', 'اخبرني', 'انبانا', 'قال', 'روي', 'رواه', 'سمعت', 'سالت', 'ثنا', 'نا', 'رواية']);
+function rawiFind(text) {
+  const d = RAWI.data;
+  let toks = rawiNorm(text).split(' ').filter(Boolean);
+  while (toks.length && RD_LEAD.has(toks[0])) toks.shift();
+  // the selection may run past the name ("… عن أبيه قال"): keep the name chain
+  const cut = toks.findIndex((t, k) => k > 0 && (RD_LEAD.has(t) || t === 'انه' || t === 'عليه'));
+  if (cut > 0) toks = toks.slice(0, cut);
+  toks = toks.slice(0, 7);
+  for (let n = toks.length; n >= 1; n--) {
+    const q = toks.slice(0, n), qs = q.join(' ');
+    if (n === 1 && q[0].length < 3) break;
+    const hits = [];
+    for (let i = 0; i < d.n.length; i++) {
+      const h = RAWI.idx[i];
+      if (!q.every(t => h.includes(' ' + t))) continue;
+      hits.push([h.startsWith(' ' + qs + ' ') || h.startsWith(' ' + qs) ? 2 : h.includes(' ' + qs) ? 1 : 0, d.n[i].r.length + new Set(d.n[i].e.map(e => e.b)).size * 2, i]);
+    }
+    if (hits.length) { hits.sort((a, b) => b[0] - a[0] || b[1] - a[1]); return { q: qs, ids: hits.map(h => h[2]), exact: n === toks.length }; }
+  }
+  return { q: toks.join(' '), ids: [], exact: false };
+}
+async function rawiDrawer(text, pick) {
+  const out = $('#rdOut'), st = $('#rdStatus');
+  out.textContent = '';
+  if (!text.trim()) { st.textContent = ''; return; }
+  st.textContent = 'يحمّل كتب الرجال…';
+  try { await rawiLoad(); } catch (e) { st.textContent = 'ما قدرت أحمّل كتب الرجال. ' + errText(e); return; }
+  const d = RAWI.data, f = rawiFind(text);
+  if (!f.ids.length) { st.textContent = `ما لقيت «${text.slice(0, 60)}» في كتب الرجال. جرّب تحدد الاسم بس، أو اكتب جزء منه.`; return; }
+  const i = pick != null ? pick : f.ids[0], x = d.n[i], books = d.books;
+  st.textContent = f.ids.length > 1 ? `لقيت ${num(f.ids.length)} راوٍ بهالاسم. هذا أقربهم، وتقدر تختار غيره تحت.` : (f.exact ? '' : `بحثت عن «${f.q}».`);
+  out.append(el('div', { class: 'rawi-top' },
+    el('h3', { text: x.name, style: 'font-size:20px' }),
+    el('div', { class: 'tags' }, el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.m.map(m => el('span', { class: 'mtag', text: m })),
+      x.imams.length ? el('span', { class: 'meta', text: 'روى عن: ' + x.imams.join('، ') }) : null)));
+  const rs = el('div', { class: 'rawi-sec' }, el('h4', { text: 'أقوال علماء الرجال فيه' }));
+  const byBook = new Map();
+  for (const r of x.r) { if (!byBook.has(r.b)) byBook.set(r.b, []); byBook.get(r.b).push(r); }
+  if (!byBook.size) rs.append(el('p', { class: 'hint', text: 'ما ذكروا فيه توثيق ولا تضعيف. هذي ترجمته:' }),
+    ...x.e.slice(0, 4).map(e => el('div', { class: 'rul' }, el('span', { class: 't', text: books[e.b] ? books[e.b].title : e.b }), el('q', { text: e.t.length > 400 ? e.t.slice(0, 400) + '…' : e.t }))));
+  for (const [b, list] of byBook) {
+    const box = el('div', { class: 'rul-book' }, el('b', { text: (books[b] ? books[b].by : b) + (b === 'kashshi' ? ' (روايات فيه)' : '') }));
+    for (const r of list) box.append(el('div', { class: 'rul', 'data-k': r.k }, el('span', { class: 't', text: r.t }), r.c ? el('q', null, rawiMarked(r.c, [r.w])) : null));
+    rs.append(box);
+  }
+  out.append(rs);
+  const others = f.ids.filter(k => k !== i).slice(0, 12);
+  if (others.length) out.append(el('div', { class: 'rawi-sec' }, el('h4', { text: 'رواة آخرين بنفس الاسم' }),
+    el('div', { class: 'pchips' }, others.map(k => el('button', { type: 'button', onclick: () => rawiDrawer(text, k) }, d.n[k].name)))));
+  out.append(el('div', { class: 'row' }, el('button', { class: 'btn small', type: 'button', onclick: () => rawiFull(i) }, 'افتح صفحته كاملة في «راوي»')));
+  out.append(el('p', { class: 'rawi-note', text: 'الأحكام مستخرجة آلياً من نصوص الكتب، والنص تحت كل حكم.' }));
+}
+function rawiFull(i) {
+  if (S.cur) closeReader();
+  showView('lib');
+  pickCat('رجال');
+  rawiLoad().then(() => rawiOpen(i)).catch(() => {});
+}
+$('#rdForm').addEventListener('submit', e => { e.preventDefault(); rawiDrawer($('#rdQ').value); });
 // a shared link like /#rawi-123 opens that narrator
 {
   const m0 = location.hash.match(/^#rawi-(\d+)$/);
@@ -2901,6 +2974,7 @@ $('#selbar').addEventListener('click', e => {
   if (act === 'sum') { openDrawer('summary'); setChip('#sumScope', 'selection'); runSummary(); }
   if (act === 'tsh') { openDrawer('tashkeel'); setChip('#tshScope', 'selection'); onScopeChange('tsh'); runTashkeel(); }
   if (act === 'quiz') { openDrawer('quiz'); setChip('#quizScope', 'selection'); onScopeChange('quiz'); }
+  if (act === 'rawi') { openDrawer('rawi'); $('#rdQ').value = S.lastSel.text.slice(0, 120); rawiDrawer($('#rdQ').value); }
 });
 
 /* ================= drawer ================= */
