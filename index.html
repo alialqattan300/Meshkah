@@ -394,6 +394,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
             أضف كتاب
           </label>
           <button class="btn" id="convAllBtn" type="button" hidden>حوّل كل الكتب لنص مشكّل</button>
+          <button class="btn" id="biharBtn" type="button" hidden>كمّل بحار الأنوار</button>
           <input id="fileInput" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple>
         </div>
       </header>
@@ -968,6 +969,7 @@ function renderLibrary() {
   const shelf = $('#shelf'); shelf.textContent = '';
   const left = pdfsToConvert();
   $('#convAllBtn').hidden = !canAdd() || (!convAll.running && !left.length);
+  biharRender();
   $('#convAllBtn').textContent = convAll.running ? 'وقّف تحويل الكل' : `حوّل كل الكتب لنص مشكّل (${num(left.length)})`;
   const q = $('#libQ').value.trim();
   const all = [...S.books.values()].filter(b => !baseOf(b)).sort((a, b) => (b.lastRead || b.addedAt || 0) - (a.lastRead || a.addedAt || 0));
@@ -1647,6 +1649,171 @@ $('#rdForm').addEventListener('submit', e => { e.preventDefault(); rawiDrawer($(
   const m0 = location.hash.match(/^#rawi-(\d+)$/);
   if (m0) { catSel = 'رجال'; rawiLoad().then(d => { if (d.n[+m0[1]]) rawiOpen(+m0[1], false); }).catch(() => {}); }
 }
+
+/* ================= بحار الأنوار: complete the converted volumes, then add the rest ================= */
+// The full text (Beirut 2nd ed., page-numbered) comes from OpenITI and is split per volume in
+// /data/bihar (tools/bihar/split.py). Step 1 fills the empty or failed pages of the volumes already
+// converted from PDF, keeping their diacritized pages. Step 2 uploads every volume not in the library.
+var BIHAR = { running: false, stop: false };
+var B_ONES = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
+var B_UNITS = ['', 'الحادي', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع'];
+var B_TENS = { 2: 'العشرون', 3: 'الثلاثون', 4: 'الأربعون', 5: 'الخمسون', 6: 'الستون', 7: 'السبعون', 8: 'الثمانون', 9: 'التسعون' };
+function biharOrdinal(n) {
+  if (n >= 100) return n === 100 ? 'المئة' : biharOrdinal(n - 100) + ' بعد المئة';
+  if (n <= 10) return B_ONES[n];
+  if (n < 20) return B_UNITS[n - 10] + ' عشر';
+  const t = Math.floor(n / 10), u = n % 10;
+  return u ? B_UNITS[u] + ' و' + B_TENS[t] : B_TENS[t];
+}
+function biharVolOf(title) {
+  const t = norm(title || '');
+  if (!t.includes(norm('بحار الأنوار'))) return 0;
+  for (let n = 110; n >= 1; n--) {
+    const o = norm('الجزء ' + biharOrdinal(n));
+    const k = t.indexOf(o);
+    if (k !== -1 && (k + o.length === t.length || t[k + o.length] === ' ') && !t.slice(k + o.length).startsWith(' بعد')) return n;
+  }
+  return 0;
+}
+var biharBooks = () => [...S.books.values()].filter(b => biharVolOf(b.title) && b.format === 'epub');
+function biharWords(text) {
+  const s = new Set();
+  for (const w of norm(text).split(' ')) if (w.length >= 3) s.add(w);
+  return s;
+}
+function biharOverlap(a, b) {
+  if (!a.size || !b.size) return 0;
+  let k = 0; for (const w of a) if (b.has(w)) k++;
+  return k / Math.min(a.size, b.size);
+}
+function biharSet(msg) { const b = $('#biharBtn'); if (b) b.textContent = msg; }
+async function biharFetch(file) {
+  const r = await fetch('/data/bihar/' + file);
+  if (!r.ok) throw new Error('ما قدرت أحمّل ' + file);
+  return r.json();
+}
+
+// Step 1: one converted volume. Its pages are numbered by PDF page; OpenITI's by the printed page.
+async function biharFill(b, vol) {
+  const d = JSON.parse(await (await loadBookFile(b)).text());
+  const N = (d.chapters || []).length;
+  if (!N) return { filled: 0, added: 0 };
+  const pages = {}; for (let i = 1; i <= N; i++) pages[i] = String((d.pages && d.pages[i]) || '');
+  const src = await biharFetch(`v${String(vol).padStart(3, '0')}.json`);
+  const M = src.pages.length, sw = src.pages.map(biharWords);
+  // match each converted page to its printed page
+  const match = new Array(N + 1).fill(-1);
+  for (let i = 1; i <= N; i++) {
+    const a = biharWords(pages[i]); if (a.size < 12) continue;
+    let best = -1, bs = 0;
+    for (let j = 0; j < M; j++) { const s = biharOverlap(a, sw[j]); if (s > bs) { bs = s; best = j; } }
+    if (bs >= 0.45) match[i] = best;
+  }
+  const anchors = []; for (let i = 1; i <= N; i++) if (match[i] >= 0) anchors.push(i);
+  if (anchors.length < 3) return { filled: 0, added: 0, skipped: true };
+  const expect = i => { // the printed page this PDF page should hold, from the nearest matched page before it (or after)
+    let k = anchors.findLast(a => a <= i); if (k === undefined) k = anchors[0];
+    return match[k] + (i - k);
+  };
+  let filled = 0, added = 0;
+  const fillJ = {};
+  const used = new Set(anchors.map(i => match[i]));
+  for (let i = 1; i <= N; i++) {
+    if (match[i] >= 0) continue;
+    const j = expect(i); if (j < 0 || j >= M || used.has(j)) continue;
+    const a = biharWords(pages[i]);
+    const empty = a.size < 12, wrong = !empty && sw[j].size >= 30 && biharOverlap(a, sw[j]) < 0.2;
+    if (!(empty || wrong)) continue;
+    // a front-matter page (cover, editor's intro) before the first matched page is not part of the text
+    if (i < anchors[0] && !empty) continue;
+    pages[i] = src.pages[j]; used.add(j); fillJ[i] = j; filled++;
+  }
+  // printed pages that the PDF skipped: put them after the page before them, so page numbers stay aligned
+  const order = []; for (let i = 1; i <= N; i++) { const j = match[i] >= 0 ? match[i] : (fillJ[i] != null ? fillJ[i] : -1); if (j >= 0) order.push([i, j]); }
+  for (let k = 0; k + 1 < order.length; k++) {
+    const [i, j] = order[k], j2 = order[k + 1][1];
+    if (j2 - j > 1 && j2 - j < 40) {
+      for (let x = j + 1; x < j2; x++) if (!used.has(x)) { pages[i] += `\n## (الصفحة ${num(src.pno[x])} من الطبعة، ناقصة في ملف الـ PDF)\n` + src.pages[x]; used.add(x); added++; }
+    }
+  }
+  // the end of the volume missing from the PDF: new pages after the last one
+  let last = N; const lastJ = order.length ? order[order.length - 1][1] : M;
+  for (let x = lastJ + 1; x < M; x++) if (!used.has(x)) { pages[++last] = src.pages[x]; used.add(x); added++; }
+  if (!filled && !added) return { filled, added };
+  const chapters = []; for (let i = 1; i <= last; i++) chapters.push({ title: i <= N && d.chapters[i - 1] ? d.chapters[i - 1].title : `صفحة ${num(i)}`, html: pageHtml(i, pages[i]) });
+  const blob = new Blob([JSON.stringify(Object.assign({}, d, { pages, chapters, completed: { from: 'OpenITI', filled, added } }))], { type: 'application/json' });
+  const up = await sb.storage.from(BUCKET).upload(b.assetId, blob, { contentType: 'application/json', upsert: true });
+  if (up.error) throw up.error;
+  const { error } = await sb.from('midad_books').update({ size: blob.size }).eq('id', b.id);
+  if (error) throw error;
+  try { await IDB.put('files', b.id, blob); } catch { memFiles.set(b.id, blob); }
+  return { filled, added };
+}
+
+// Step 2: a volume the library does not have yet
+async function biharUpload(v) {
+  const src = await biharFetch(v.file);
+  const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
+  const id = `bihar-v${String(v.vol).padStart(3, '0')}`, path = `${id}.json`;
+  const blob = new Blob([JSON.stringify({ v: 2, title: src.title, chapters, pno: src.pno, source: 'OpenITI' })], { type: 'application/json' });
+  const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json', upsert: true });
+  if (up.error) throw up.error;
+  const { error } = await sb.from('midad_books').upsert({ id, title: src.title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
+  if (error) throw error;
+  return id;
+}
+
+async function biharImport() {
+  if (BIHAR.running) { BIHAR.stop = true; biharSet('يوقّف بعد هالجزء…'); return; }
+  if (!canAdd()) return;
+  BIHAR.running = true; BIHAR.stop = false;
+  let filled = 0, added = 0, fixed = 0, uploaded = 0, failed = [];
+  try {
+    const index = await biharFetch('index.json');
+    const have = biharBooks();
+    // 1) complete the volumes already in the library
+    const done = new Set(JSON.parse(localStorage.getItem('meshkah.biharFilled') || '[]'));
+    for (const b of have) {
+      if (BIHAR.stop) break;
+      const vol = biharVolOf(b.title);
+      if (b.id.startsWith('bihar-v') || done.has(b.id) || !index.vols.some(x => x.vol === vol)) continue;
+      biharSet(`يكمّل ناقص الجزء ${num(vol)}…`);
+      try {
+        const r = await biharFill(b, vol);
+        filled += r.filled; added += r.added; if (r.filled || r.added) fixed++;
+        done.add(b.id); try { localStorage.setItem('meshkah.biharFilled', JSON.stringify([...done])); } catch { /* ignore */ }
+      } catch (e) { console.warn(e); failed.push(`الجزء ${num(vol)}`); }
+    }
+    // 2) add the volumes the library does not have
+    const haveVols = new Set(biharBooks().map(b => biharVolOf(b.title)));
+    const cat = (() => { for (const b of have) { const c = catOf(b); if (c) return c; } return 'روايات'; })();
+    const todo = index.vols.filter(v => !haveVols.has(v.vol));
+    for (const [k, v] of todo.entries()) {
+      if (BIHAR.stop) break;
+      biharSet(`يرفع الجزء ${num(v.vol)} (${num(k + 1)} من ${num(todo.length)}) — اضغط للإيقاف`);
+      try { const id = await biharUpload(v); S.cats[id] = cat; uploaded++; }
+      catch (e) { console.warn(e); failed.push(`الجزء ${num(v.vol)}`); if (e && /quota|exceed|limit/i.test(String(e.message || e))) break; }
+      if (uploaded && uploaded % 10 === 0) { await saveCats().catch(() => {}); await loadLibrary(); }
+    }
+    if (uploaded) await saveCats().catch(e => console.warn(e));
+    await loadLibrary();
+    const left = index.vols.filter(v => !new Set(biharBooks().map(b => biharVolOf(b.title))).has(v.vol)).length;
+    toast([
+      fixed ? `كمّلت ${num(fixed)} من الأجزاء القديمة: عبّيت ${num(filled)} صفحة فاضية أو خربانة، وأضفت ${num(added)} صفحة كانت ناقصة من ملف الـ PDF.` : 'الأجزاء القديمة ما فيها صفحات ناقصة.',
+      uploaded ? `ورفعت ${num(uploaded)} جزء جديد.` : '',
+      left ? `باقي ${num(left)} جزء، اضغط الزر مرة ثانية يكمل.` : 'بحار الأنوار صار كامل في مكتبتك.',
+      failed.length ? `ما زبط: ${failed.slice(0, 5).join('، ')}.` : '',
+    ].filter(Boolean).join(' '), 15000);
+  } catch (e) { console.warn(e); toast(errText(e), 8000); }
+  finally { BIHAR.running = false; biharRender(); }
+}
+function biharRender() {
+  const b = $('#biharBtn'); if (!b) return;
+  const n = S.books ? biharBooks().length : 0;
+  b.hidden = !canAdd() || (!BIHAR.running && n >= 106);
+  if (!BIHAR.running) b.textContent = 'كمّل بحار الأنوار';
+}
+$('#biharBtn').addEventListener('click', biharImport);
 
 /* ================= poetry scale (العروض) ================= */
 // Claude writes the prosodic (arudi) spelling and splits it into feet. The page then re-derives each
