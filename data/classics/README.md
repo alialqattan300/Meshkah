@@ -4,7 +4,7 @@
 
 | الكتاب | ملف OpenITI |
 |---|---|
-| من لا يحضره الفقيه (ج٣–٤) | 0400AH/…/0381IbnBabawayhSaduq.ManLaYahduruhuFaqih.Shia001149Vols-ara1.mARkdown |
+| من لا يحضره الفقيه (٤ أجزاء) | 0400AH/…/0381IbnBabawayhSaduq.ManLaYahduruhuFaqih.Shia001149Vols-ara1.mARkdown |
 | تهذيب الأحكام | 0475AH/…/0460ShaykhTusi.TahdhibAhkam.Shia001161Vols-ara1.completed |
 | الاستبصار | 0475AH/…/0460ShaykhTusi.Istibsar.Shia001157Vols-ara1.completed |
 | المحاسن | 0275AH/…/0274AhmadBarqi.Mahasin.Shia001115Vols-ara1 |
