@@ -395,6 +395,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
           </label>
           <button class="btn" id="convAllBtn" type="button" hidden>حوّل كل الكتب لنص مشكّل</button>
           <button class="btn" id="biharBtn" type="button" hidden>كمّل بحار الأنوار</button>
+          <button class="btn" id="classicsBtn" type="button" hidden>أضف كتب الحديث</button>
           <input id="fileInput" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple>
         </div>
       </header>
@@ -970,6 +971,7 @@ function renderLibrary() {
   const left = pdfsToConvert();
   $('#convAllBtn').hidden = !canAdd() || (!convAll.running && !left.length);
   biharRender();
+  classicsRender();
   $('#convAllBtn').textContent = convAll.running ? 'وقّف تحويل الكل' : `حوّل كل الكتب لنص مشكّل (${num(left.length)})`;
   const q = $('#libQ').value.trim();
   const all = [...S.books.values()].filter(b => !baseOf(b)).sort((a, b) => (b.lastRead || b.addedAt || 0) - (a.lastRead || a.addedAt || 0));
@@ -1814,6 +1816,60 @@ function biharRender() {
   if (!BIHAR.running) b.textContent = 'كمّل بحار الأنوار';
 }
 $('#biharBtn').addEventListener('click', biharImport);
+
+/* ================= hadith classics from OpenITI (التهذيب، الاستبصار، الوسائل…) ================= */
+// Same route as بحار الأنوار: page-numbered text per volume in /data/classics, uploaded once by the
+// library owner. Each volume gets a fixed id, so pressing the button again picks up where it stopped.
+var CLS = { running: false, stop: false, index: null };
+var clsId = v => `cls-${v.book}-v${String(v.vol).padStart(3, '0')}`;
+async function clsIndex() {
+  if (!CLS.index) { const r = await fetch('/data/classics/index.json'); if (!r.ok) throw new Error('ما قدرت أحمّل قائمة الكتب'); CLS.index = await r.json(); }
+  return CLS.index;
+}
+async function clsUpload(v) {
+  const r = await fetch('/data/classics/' + v.file); if (!r.ok) throw new Error('ما قدرت أحمّل ' + v.title);
+  const src = await r.json();
+  const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
+  const id = clsId(v), path = `${id}.json`;
+  const blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: 'OpenITI' })], { type: 'application/json' });
+  const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json', upsert: true });
+  if (up.error) throw up.error;
+  const { error } = await sb.from('midad_books').upsert({ id, title: v.title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
+  if (error) throw error;
+  return id;
+}
+async function classicsImport() {
+  if (CLS.running) { CLS.stop = true; $('#classicsBtn').textContent = 'يوقّف بعد هالجزء…'; return; }
+  if (!canAdd()) return;
+  CLS.running = true; CLS.stop = false;
+  let uploaded = 0; const failed = [];
+  try {
+    const idx = await clsIndex();
+    const todo = idx.vols.filter(v => !S.books.has(clsId(v)));
+    for (const [k, v] of todo.entries()) {
+      if (CLS.stop) break;
+      $('#classicsBtn').textContent = `يرفع ${v.title} (${num(k + 1)} من ${num(todo.length)}) — اضغط للإيقاف`;
+      try { const id = await clsUpload(v); S.cats[id] = 'روايات'; uploaded++; }
+      catch (e) { console.warn(e); failed.push(v.title); if (e && /quota|exceed|limit/i.test(String(e.message || e))) break; }
+      if (uploaded && uploaded % 10 === 0) { await saveCats().catch(() => {}); await loadLibrary(); }
+    }
+    if (uploaded) await saveCats().catch(e => console.warn(e));
+    await loadLibrary();
+    const left = idx.vols.filter(v => !S.books.has(clsId(v))).length;
+    toast([uploaded ? `رفعت ${num(uploaded)} جزء.` : '', left ? `باقي ${num(left)} جزء، اضغط الزر مرة ثانية يكمل.` : 'كل كتب الحديث صارت في مكتبتك.',
+      failed.length ? `ما زبط: ${failed.slice(0, 5).join('، ')}.` : ''].filter(Boolean).join(' '), 12000);
+  } catch (e) { console.warn(e); toast(errText(e), 8000); }
+  finally { CLS.running = false; classicsRender(); }
+}
+function classicsRender() {
+  const b = $('#classicsBtn'); if (!b) return;
+  if (CLS.running) return;
+  b.textContent = 'أضف كتب الحديث';
+  if (!canAdd() || !S.books) { b.hidden = true; return; }
+  if (!CLS.index) { b.hidden = true; clsIndex().then(classicsRender).catch(() => {}); return; }
+  b.hidden = CLS.index.vols.every(v => S.books.has(clsId(v)));
+}
+$('#classicsBtn').addEventListener('click', classicsImport);
 
 /* ================= poetry scale (العروض) ================= */
 // Claude writes the prosodic (arudi) spelling and splits it into feet. The page then re-derives each
