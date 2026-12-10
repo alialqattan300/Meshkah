@@ -1,8 +1,8 @@
-"""Split the OpenITI text of بحار الأنوار into one JSON file per volume for Meshkah.
+"""Split an OpenITI book (بحار الأنوار by default) into one JSON file per volume for Meshkah.
 
 Source: github.com/OpenITI/1125AH data/1111Majlisi/1111Majlisi.BiharAnwar/
         1111Majlisi.BiharAnwar.Shia001432Vols-ara1  (Beirut, 2nd corrected ed., 1403/1983)
-Usage:  python3 split.py <source file> <output dir>
+Usage:  python3 split.py <source file> <output dir> [book name]
 Output: v001.json … : {"vol", "title", "pno": [page numbers], "pages": [page text]}
 Page text uses Meshkah's page format: one paragraph per line, headings start with "## ".
 In OpenITI a PageVxxPyyy marker closes page yyy of volume xx.
@@ -11,6 +11,8 @@ import json, re, sys
 from pathlib import Path
 
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
+NAME = sys.argv[3] if len(sys.argv) > 3 else 'بحار الأنوار'
+FIND_TOPIC = NAME == 'بحار الأنوار'
 out.mkdir(parents=True, exist_ok=True)
 text = src.read_text(encoding='utf-8').split('#META#Header#End#', 1)[1]
 
@@ -73,7 +75,9 @@ for v, pages in sorted(vols.items()):
         if h:
             topic = h.group(1).strip(' :*')
             break
-    title = f'بحار الأنوار - الجزء {ordinal(v)}' + (f' - {topic}' if topic else '')
+    if not FIND_TOPIC:
+        topic = ''
+    title = (f'{NAME} - الجزء {ordinal(v)}' if len(vols) > 1 else NAME) + (f' - {topic}' if topic else '')
     data = {'vol': v, 'title': title, 'pno': pnos, 'pages': [merged[p] for p in pnos]}
     (out / f'v{v:03d}.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(v, len(pnos), title)
