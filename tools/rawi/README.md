@@ -1,0 +1,24 @@
+# بيانات «راوي»
+
+تبني `data/rawi.json` من نصوص سبعة كتب رجالية في مشروع OpenITI (github.com/OpenITI):
+
+| الكتاب | ملف OpenITI |
+|---|---|
+| رجال النجاشي | 0450AH/data/0450Najashi/0450Najashi.Rijal/0450Najashi.Rijal.Shia002931-ara1.mARkdown |
+| رجال الطوسي | 0475AH/data/0460ShaykhTusi/0460ShaykhTusi.Rijal/0460ShaykhTusi.Rijal.Shia002935-ara1.mARkdown |
+| الفهرست | 0475AH/data/0460ShaykhTusi/0460ShaykhTusi.Fihrist/0460ShaykhTusi.Fihrist.Shia002934-ara1.mARkdown |
+| اختيار معرفة الرجال (الكشي) | 0475AH/data/0460ShaykhTusi/0460ShaykhTusi.IkhtiyarMacrifatRijal/0460ShaykhTusi.IkhtiyarMacrifatRijal.Shia002932VolsBK1-ara1.mARkdown |
+| رجال ابن الغضائري | 0500AH/data/0500IbnHusaynGhadairiWasiti/0500IbnHusaynGhadairiWasiti.Rijal/0500IbnHusaynGhadairiWasiti.Rijal.Shia002936-ara1.completed |
+| خلاصة الأقوال | 0750AH/data/0726CallamaHilli/0726CallamaHilli.KhulasatAqwal/0726CallamaHilli.KhulasatAqwal.Shia002940-ara1.completed |
+| رجال ابن داود | 0750AH/data/0740IbnDawudHilli/0740IbnDawudHilli.Rijal/0740IbnDawudHilli.Rijal.Masaha004647-ara1.completed |
+
+نزّل الملفات من `https://raw.githubusercontent.com/OpenITI/<المسار بعد master/>` بالأسماء: najashi.txt, tusi_rijal.txt, tusi_fihrist.txt, kashshi.txt, ghadairi.txt, khulasa.txt, ibndawud.txt في مجلد واحد، ثم:
+
+```
+python3 parse.py <المجلد>   # يطلع entries.json
+python3 build.py            # يطلع rawi.json، انسخه إلى data/rawi.json
+```
+
+- `parse.py` يقسم كل كتاب لتراجم.
+- `build.py` يجمع تراجم نفس الراوي من الكتب (بالاسم والنسبة)، ويستخرج ألفاظ التوثيق والجرح والمذهب مع جملتها، والأئمة اللي روى عنهم، وشيوخه وتلاميذه من «روى عن» و«روى عنه» وأسانيد الكتب.
+- كل هذا آلي، فممكن يجمع شخصين بنفس الاسم أو يفرّق نفس الشخص. الصفحة تعرض نص كل ترجمة وقائمة «رواة بأسماء مشابهة» عشان القارئ يتأكد.
