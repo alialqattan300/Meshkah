@@ -1853,7 +1853,10 @@ async function classicsImport() {
       catch (e) { console.warn(e); failed.push(v.title); if (e && /quota|exceed|limit/i.test(String(e.message || e))) break; }
       if (uploaded && uploaded % 10 === 0) { await saveCats().catch(() => {}); await loadLibrary(); }
     }
-    if (uploaded) await saveCats().catch(e => console.warn(e));
+    // every tafsir already in the library joins «القرآن الكريم» too
+    let moved = 0;
+    for (const b of S.books.values()) if (/^\s*(تفسير|التبيان|مجمع البيان)/.test(b.title) && S.cats[b.id] !== 'القرآن الكريم') { S.cats[b.id] = 'القرآن الكريم'; moved++; }
+    if (uploaded || moved) await saveCats().catch(e => console.warn(e));
     await loadLibrary();
     const left = idx.vols.filter(v => !S.books.has(clsId(v))).length;
     toast([uploaded ? `رفعت ${num(uploaded)} جزء.` : '', left ? `باقي ${num(left)} جزء، اضغط الزر مرة ثانية يكمل.` : 'كل كتب الحديث صارت في مكتبتك.',
