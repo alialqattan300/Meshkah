@@ -4,7 +4,7 @@ narrators' teachers and students, and write rawi.json for Meshkah.
 Everything here is automatic: the page shows the source text beside every
 extracted ruling so the reader can check it.
 """
-import json, re, sys
+import json, re
 from collections import defaultdict
 from pathlib import Path
 
@@ -230,6 +230,7 @@ for base, keys in two.items():
 # ---------- 3. rulings ----------
 TERMS = [
     # (regex on normalized text, label, kind)
+    (r'ليس بثقه|غير ثقه|لم يوثق|ليس بذاك|ليس بالثبت', 'غير ثقة', 'jarh'),
     (r'ثقه ثقه', 'ثقة ثقة', 'tawthiq'),
     (r'ثقه', 'ثقة', 'tawthiq'),
     (r'صحيح الحديث', 'صحيح الحديث', 'tawthiq'),
@@ -242,13 +243,13 @@ TERMS = [
     (r'مسكون الي روايته', 'مسكون إلى روايته', 'madh'),
     (r'خير فاضل|كان خيرا|فاضلا', 'فاضل خيّر', 'madh'),
     (r'ضعيفا? جدا', 'ضعيف جداً', 'jarh'),
-    (r'ضعيفا?|ضعفه|ضعفوه|ضعفاء', 'ضعيف', 'jarh'),
+    (r'ضعيفا?|ضعفه|ضعفوه', 'ضعيف', 'jarh'),
     (r'كذابا?', 'كذّاب', 'jarh'),
     (r'وضاعا?|يضع الحديث', 'وضّاع', 'jarh'),
     (r'متهما?', 'متّهم', 'jarh'),
     (r'غال|غاليا|من الغلاه|في مذهبه غلو|غلا', 'غالٍ', 'jarh'),
     (r'مرتفع القول', 'مرتفع القول', 'jarh'),
-    (r'فاسد المذهب', 'فاسد المذهب', 'jarh'),
+    (r'فاسد المذهب', 'فاسد المذهب', 'madhhab'),
     (r'فاسد الروايه', 'فاسد الرواية', 'jarh'),
     (r'مخلطا?|مختلطا?|تخليط', 'مخلّط', 'jarh'),
     (r'مضطرب الحديث|مضطرب', 'مضطرب الحديث', 'jarh'),
@@ -256,7 +257,7 @@ TERMS = [
     (r'لا يلتفت اليه', 'لا يُلتفت إليه', 'jarh'),
     (r'يعرف حديثه وينكر|يعرف وينكر', 'يُعرف حديثه ويُنكر', 'jarh'),
     (r'ملعون', 'ملعون', 'jarh'),
-    (r'واقفي|واقفيا|من الواقفه|وقف علي', 'واقفي', 'madhhab'),
+    (r'واقفي|واقفيا|من الواقفه|وقف علي (?:ابي الحسن|موسي|الكاظم)', 'واقفي', 'madhhab'),
     (r'فطحي|فطحيا|من الفطحيه', 'فطحي', 'madhhab'),
     (r'زيدي|زيديا', 'زيدي', 'madhhab'),
     (r'عامي|عاميا|من العامه', 'عامّي', 'madhhab'),
@@ -284,31 +285,114 @@ def norm_map(s):
     return ''.join(out), idx
 
 
+# Only the part of an entry that speaks about its own man counts. An entry goes on to the chains to his books
+# («أخبرنا…»), to stories (الكشي), or to other men («ولنا محمد بن قيس…، ضعيف»); a ruling there is about someone else.
+HEAD_END = re.compile(r'(?<![ء-ي])(?:اخبرنا|اخبرني|حدثنا|حدثني|انبانا|رواه|روي عنه|ولنا|واما|وهناك|وفي طبقته|وغيره|روي الكشي|قال الكشي|روي ابن|وقال ابن|اقول)(?![ء-ي])')
+HEAD_LEN = {'najashi': 600, 'tusi_fihrist': 450, 'tusi_rijal': 300, 'ghadairi': 500, 'khulasa': 700, 'ibndawud': 500, 'naqd': 500,
+            'taraif': 350, 'idah': 400, 'maalim': 300, 'muntajab': 400, 'amal': 500, 'tatmim': 500, 'takmila': 600, 'darajat': 600}
+# rijal statements inside الكشي's narrations: «قال أبو عمرو…», «قال نصر بن الصباح…», «قال محمد بن مسعود…»
+KASHSHI_SAY = re.compile(r'قال (?:ابو عمرو|الكشي|نصر بن الصباح|نصر|محمد بن مسعود|ابو النضر|العياشي|حمدويه|علي بن الحسن|ابن فضال|ابو جعفر الكشي)')
+# a «ضعيف» that is about a chain, a hadith or what he narrates, not the man
+NOT_MAN = re.compile(r'(?:طريق|بطريق|سند|بسند|السند|الطريق|الخبر|خبر|طريقه|طريقه الي)\s+(?:\S+\s+)?$')
+NOT_MAN_AFTER = re.compile(r'^\s*(?:السند|الطريق|الاسناد)')
+# a man «ضعّفه القميون، وهو ثقة»: the weakening is reported, and answered
+REPORTED = re.compile(r'(?:ضعفه|ضعفوه|يضعفه|ويضعفه|طعن عليه|غمز عليه|غمزه)\s+(?:القميون|اصحابنا|بعض|جماعه|قوم|ابن الوليد|ابن الغضايري|الصدوق|القميين)|ضعفوه\s+وهو\s+(?:عندي\s+)?ثقه')
+# a ruling about his father, brother or son: «ضعيف. وأبوه ثقة»
+KIN_PRE = re.compile(r'(?:ابوه|وابوه|اخوه|واخوه|ابنه|وابنه|ولده|وولده|جده|وجده|عمه|وعمه|اخيه|ابيه)\s+(?:\S+\s+)?$')
+# what others said, quoted: «وقد قيل فيه تخليط»
+SAID_PRE = re.compile(r'(?:قيل فيه|قيل انه|وقيل|قيل|يقال|ويقال|يضعفه|ويضعفه|ضعفه قوم|قال بعض|زعم|زعموا)\s+(?:\S+\s+){0,2}$')
+# «وما ورد فيه من الذم فقد بينا ضعفه»: the weakness of the reports against him
+DEFENCE_PRE = re.compile(r'(?:بينا|بينت|فقد|الذم|ذمه|في ذمه|طعن|الطعن|القدح)\s+(?:\S+\s+){0,2}$')
+
+
+def scope(e, nt):
+    """(start, end) of the normalized text that speaks about the man himself"""
+    b = e['book']
+    if b == 'kashshi':
+        return None
+    lim = HEAD_LEN.get(b)
+    if lim is None:
+        return (0, min(len(nt), 250))
+    # نقد الرجال and طرائف المقال quote one source after another about the same man, so only the length limits them
+    m = HEAD_END.search(nt, 12) if b not in ('naqd', 'taraif') else None
+    end = min(m.start() if m else len(nt), lim)
+    return (0, end)
+
+
 def rulings_for(e):
     nt, idx = norm_map(e['text'])
-    nt_l = list(nt)
-    found, seen = [], set()
+    spans = []
+    if e['book'] == 'kashshi':
+        spans = [(m.start(), min(len(nt), m.end() + 140)) for m in KASHSHI_SAY.finditer(nt)]
+    else:
+        sc = scope(e, nt)
+        if sc:
+            spans = [sc]
+    if not spans:
+        return []
+    found, seen, masked = [], set(), []
+    reported = bool(REPORTED.search(nt[:spans[0][1]])) if e['book'] != 'kashshi' else False
     for rx, lab, kind in TERM_RX:
         if lab in seen:
             continue
-        m = rx.search(nt)
+        m = None
+        for (s0, s1) in spans:
+            for mm in rx.finditer(nt, s0, s1):
+                if any(a <= mm.start() < b2 for a, b2 in masked):
+                    continue
+                pre = nt[max(0, mm.start() - 24):mm.start()]
+                post = nt[mm.end():mm.end() + 12]
+                if kind == 'jarh' and (NOT_MAN.search(pre) or NOT_MAN_AFTER.match(post)):
+                    continue
+                if lab == 'ثقة' and re.search(r'(?:عن|من|الي|علي)\s+$', pre):  # «روى عن ثقة»
+                    continue
+                if KIN_PRE.search(pre):
+                    continue
+                if lab == 'ضعيف' and nt[mm.start():mm.end()].startswith('ضعف') and DEFENCE_PRE.search(pre):
+                    continue
+                if lab in ('ضعيف', 'غير ثقة') and reported and kind == 'jarh' and 'ضعيف' != lab:
+                    pass
+                m = mm
+                break
+            if m:
+                break
         if not m:
             continue
+        pre_m = nt[max(0, m.start() - 24):m.start()]
+        if kind == 'jarh' and SAID_PRE.search(pre_m) and e['book'] != 'ghadairi':
+            kind = 'reported'
+        if lab == 'ضعيف' and reported and nt[m.start():m.end()].startswith('ضعف'):
+            # «ضعّفه القميون» reported, then answered with «وهو ثقة»: keep it as information, not as his weakening
+            kind = 'reported'
+            lab = 'ضعّفه بعضهم'
         seen.add(lab)
+        masked.append((m.start(), m.end()))
         a, b = idx[m.start()], idx[m.end() - 1] + 1
         lo = max(0, a - 60); hi = min(len(e['text']), b + 40)
         lo = e['text'].rfind(' ', 0, lo) + 1 if lo else 0
         sp = e['text'].find(' ', hi); hi = sp if sp != -1 else len(e['text'])
         found.append({'t': lab, 'k': kind, 'c': ('…' if lo else '') + e['text'][lo:hi].strip() + ('…' if hi < len(e['text']) else ''),
-                      'w': e['text'][a:b]})
+                      'w': e['text'][a:b], 'at': m.start()})
+    # «غير ثقة» covers the «ثقة» inside it
+    if any(f['t'] == 'غير ثقة' for f in found):
+        g = [f for f in found if f['t'] == 'غير ثقة'][0]
+        found = [f for f in found if not (f['t'] == 'ثقة' and abs(f['at'] - g['at']) < 12)]
+    if e['book'] == 'ibndawud':
+        # Ibn Dawud quotes his sources by sign: «[غض] ضعيف … [جش] ثقة» — the ruling is that source's
+        for m in re.finditer(r'\[\s*(جش|ست|جخ|كش|غض|قي|عق|قد)\s*\]', nt):
+            for f in found:
+                if f['at'] > m.start():
+                    f['via'] = {'جش': 'najashi', 'ست': 'tusi_fihrist', 'جخ': 'tusi_rijal', 'كش': 'kashshi', 'غض': 'ghadairi'}.get(m.group(1), 'ibndawud')
+    for f in found:
+        f.pop('at', None)
     return found
 
 
 SECTION_VERDICT = {
     ('khulasa', 'القسم الأول'): ('في القسم الأول: ممن اعتمد عليه', 'tawthiq'),
-    ('khulasa', 'القسم الثاني'): ('في القسم الثاني: ممن توقف فيه أو ضعّفه', 'jarh'),
+    ('khulasa', 'القسم الثاني'): ('في القسم الثاني: ممن توقف فيه أو ضعّفه', 'section'),
     ('ibndawud', 'الجزء الأول'): ('في الجزء الأول: الممدوحون', 'madh'),
-    ('ibndawud', 'الجزء الثاني'): ('في الجزء الثاني: المجروحون والمجاهيل', 'jarh'),
+    ('ibndawud', 'الجزء الثاني'): ('في الجزء الثاني: المجروحون والمجاهيل', 'section'),
 }
 
 # ---------- 4. teachers, students, companions of the Imams ----------
@@ -428,6 +512,126 @@ def tidy_name(s):
     return ' '.join(words[:10]) if words else s
 
 BOOK_ORDER = list(BOOK_INFO)
+
+# The books do not weigh the same. The verdict follows the oldest authorities first (النجاشي، الطوسي);
+# العلامة، ابن داود and ابن الغضائري come next, and the later books only when the earlier ones say nothing.
+# الكشي's narrations and the commentaries argue over the others, so they never decide it.
+TIERS = [('najashi', 'tusi_fihrist', 'tusi_rijal'), ('khulasa', 'ibndawud', 'ghadairi'),
+         ('naqd', 'taraif', 'idah', 'maalim', 'muntajab', 'amal', 'tatmim', 'takmila', 'darajat')]
+WHO = {'najashi': 'النجاشي', 'tusi_fihrist': 'الطوسي', 'tusi_rijal': 'الطوسي', 'khulasa': 'العلامة', 'ibndawud': 'ابن داود',
+       'ghadairi': 'ابن الغضائري', 'kashshi': 'الكشي'}
+
+
+def verdict_of(rul):
+    """(verdict, note): the verdict from the highest tier that says something, and who disagreed below it"""
+    by_tier = []
+    for tier in TIERS:
+        ks = {}
+        for r in rul:
+            src = r.get('via') or r['b']
+            if r.get('sec') or src not in tier or r['k'] not in ('tawthiq', 'jarh', 'madh', 'majhul'):
+                continue
+            ks.setdefault(r['k'], set()).add(WHO.get(src, BOOK_INFO.get(src, (src,))[0]))
+        by_tier.append(ks)
+    note = ''
+    for t, ks in enumerate(by_tier):
+        if 'tawthiq' in ks and 'jarh' in ks:
+            return 'مختلف فيه', 'وثّقه ' + '، '.join(sorted(ks['tawthiq'])) + ' وضعّفه ' + '، '.join(sorted(ks['jarh']))
+        if 'tawthiq' in ks or 'jarh' in ks:
+            v = 'ثقة' if 'tawthiq' in ks else 'ضعيف'
+            other = 'jarh' if v == 'ثقة' else 'tawthiq'
+            below = sorted({w for k2 in by_tier[t + 1:] for w in k2.get(other, ())})
+            if below:
+                note = ('ضعّفه ' if other == 'jarh' else 'وثّقه ') + '، '.join(below[:3])
+            return v, note
+    for ks in by_tier:
+        if 'madh' in ks:
+            return 'ممدوح', ''
+    for ks in by_tier:
+        if 'majhul' in ks:
+            return 'مجهول', ''
+    return 'لم يُذكر فيه حكم', ''
+# ---------- 4b. merge the same man listed twice ----------
+# Clustering by name leaves some men in two groups: the same full name twice, or a bare name («صفوان بن يحيى»)
+# beside the full one («صفوان بن يحيى أبو محمد البجلي…»). A book that gives every man one entry (النجاشي، الفهرست،
+# ابن الغضائري، نقد الرجال) tells them apart: two groups that both have an entry there are two men.
+ONE_ENTRY = {'najashi', 'tusi_fihrist', 'ghadairi', 'naqd'}
+
+
+def disp(es):
+    es = sorted(es, key=lambda x: (BOOK_ORDER.index(x['book']), x['n'] or 0))
+    cand = [x['name'] for x in es if x['book'] in ('najashi', 'tusi_fihrist', 'khulasa', 'tusi_rijal', 'ibndawud', 'naqd')] or [es[0]['name']]
+    return tidy_name(max(cand, key=lambda s: (len(norm(s).split()) <= 9, len(s))))
+
+
+def books_of(k):
+    return {x['book'] for x in groups[k]} & ONE_ENTRY
+
+
+def nname(s):
+    return re.sub(r'\s+', ' ', re.sub(r'[^ء-ي ]', ' ', norm(s).replace(' ابن ', ' بن '))).strip()
+
+
+dname = {k: nname(disp(es)) for k, es in groups.items()}
+# not a man: headings and fragments that came out as names
+for k in [k for k, n in dname.items() if not n or n.startswith('عليه') or n in ('عليه السلام', 'السلام') or len(n) < 4]:
+    groups.pop(k); dname.pop(k)
+merged = 0
+by_name = defaultdict(list)
+for k, n in dname.items():
+    by_name[n].append(k)
+for n, ks in by_name.items():
+    ks.sort(key=lambda k: -len(groups[k]))
+    head = ks[0]
+    for k in ks[1:]:
+        if k in groups and not (books_of(head) & books_of(k)):
+            groups[head].extend(groups.pop(k)); dname.pop(k); merged += 1
+# a bare name joins the one fuller name that starts with it
+fuller = defaultdict(set)
+for k, n in dname.items():
+    t = n.split()
+    for j in range(3, len(t)):
+        fuller[' '.join(t[:j])].add(k)
+for k, n in list(dname.items()):
+    if k not in groups or len(n.split()) > 3:
+        continue
+    live = [t for t in fuller.get(n, ()) if t in groups and t != k and not re.search(r' و\S+ بن ', dname[t])]
+    if len(live) > 1:  # «إبراهيم بن هاشم»: of «… القمي» and «… العباسي», the main books know only the first
+        live = [t for t in live if {x['book'] for x in groups[t]} & {'najashi', 'tusi_fihrist', 'ghadairi', 'khulasa'}]
+    if len(live) == 1 and not (books_of(live[0]) & books_of(k)):
+        groups[live[0]].extend(groups.pop(k)); dname.pop(k); merged += 1
+# the same man under a bare name or a name with a stray tail («جميل بن دراج ودراج», «… رواية الكليني والصدوق»):
+# join him to the one group of that name that the main books (النجاشي، الفهرست، الغضائري، الخلاصة) know
+PRIM = {'najashi', 'tusi_fihrist', 'ghadairi', 'khulasa'}
+COMMENT = {'iklil', 'wahid', 'damad', 'tahrir', 'jami', 'kashshi'}
+by_chain = defaultdict(list)
+for k, n in dname.items():
+    ch, rest = chain(n)
+    if len(ch) >= 2:
+        by_chain[' بن '.join(ch[:2])].append(k)
+for base, ks in by_chain.items():
+    main = [k for k in ks if k in groups and {x['book'] for x in groups[k]} & PRIM]
+    # two main groups where one name is the start of the other («محمد بن أبي عمير زياد» / «… زياد بن عيسى الأزدي»)
+    main.sort(key=lambda k: len(dname[k]))
+    for i, a1 in enumerate(main):
+        for b1 in main[i + 1:]:
+            if a1 in groups and b1 in groups and (dname[b1] + ' ').startswith(dname[a1] + ' ') and not (books_of(a1) & books_of(b1)):
+                groups[b1].extend(groups.pop(a1)); dname.pop(a1); merged += 1
+                break
+    main = [k for k in main if k in groups]
+    if len(main) != 1:
+        continue
+    m0 = main[0]
+    for k in ks:
+        if k == m0 or k not in groups:
+            continue
+        bk = {x['book'] for x in groups[k]}
+        ch, rest = chain(dname[k])
+        bare = len(ch) == 2 and not rest
+        if (bare or bk <= COMMENT) and not (books_of(m0) & books_of(k)):
+            groups[m0].extend(groups.pop(k)); dname.pop(k); merged += 1
+print('merged duplicates', merged)
+
 narrators = []
 for key, es in groups.items():
     es.sort(key=lambda x: (BOOK_ORDER.index(x['book']), x['n'] or 0))
@@ -445,20 +649,7 @@ for key, es in groups.items():
                 rul.append({'t': lab, 'k': kind, 'b': book, 'c': '', 'w': '', 'sec': 1})
         t, s, im = links_for(x)
         teach += t; stud += s; imams += im
-    # commentaries and later works argue over earlier rulings, so they don't decide the summary verdict
-    kinds = {r['k'] for r in rul if not r.get('sec') and r['b'] not in NO_VERDICT}
-    if 'tawthiq' in kinds and 'jarh' in kinds:
-        verdict = 'مختلف فيه'
-    elif 'tawthiq' in kinds:
-        verdict = 'ثقة'
-    elif 'jarh' in kinds:
-        verdict = 'ضعيف'
-    elif 'madh' in kinds:
-        verdict = 'ممدوح'
-    elif 'majhul' in kinds:
-        verdict = 'مجهول'
-    else:
-        verdict = 'لم يُذكر فيه حكم'
+    verdict, note = verdict_of(rul)
     seen_r, uniq = set(), []
     for r in rul:
         if (r['t'], r['b']) not in seen_r:
@@ -470,6 +661,7 @@ for key, es in groups.items():
         'name': name,
         'key': key,
         'v': verdict,
+        'vn': note,
         'm': madh,
         'imams': dedup(imams),
         'teach': dedup(teach)[:60],
@@ -518,11 +710,6 @@ for d in narrators:
             o = narrators[sid]
             if all(x[1] != d['id'] for x in o['teach']):
                 o['teach'].append([d['name'], d['id']])
-
-# the owner's rule: a narrator whose own name carries «عليه السلام» is «ثقة», with no sect label
-sys.path.insert(0, str(HERE))
-import salam  # noqa: E402
-salam.apply(narrators)
 
 out = {
     'v': 1,
