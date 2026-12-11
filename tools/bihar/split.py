@@ -63,6 +63,8 @@ for m in re.finditer(r'PageV(\d+)P(\d+)', text):
     pos = m.end()
     vols.setdefault(v, []).append((p, body))
 
+if set(vols) == {0}:  # a one-volume book is numbered V00 in OpenITI
+    vols = {1: vols[0]}
 for v, pages in sorted(vols.items()):
     # the same page number can close twice (a split page): join them
     merged = {}
