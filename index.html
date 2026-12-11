@@ -411,6 +411,11 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .hv-treew { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; -webkit-overflow-scrolling: touch; }
 .hv-tree { display: block; margin: 0 auto; font-family: var(--f-ui); }
 @media (max-width: 600px) { .hv-tabs { flex-wrap: nowrap; overflow-x: auto; } .hv-tabs button { white-space: nowrap; } }
+.hs-form { display: flex; gap: 8px; margin-top: 6px; }
+.hs-form input { flex: 1; min-width: 0; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.hs-opts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.hs-res .hv-src .s { -webkit-line-clamp: 3; }
+.hs-res mark { background: var(--hl-1); color: inherit; border-radius: 3px; }
 @media (max-width: 600px) { .hv-text { font-size: calc(19px * var(--fs, 1)); padding: 14px 14px 4px; } .hv-h { font-size: 22px; } }
 </style>
 </head>
@@ -452,6 +457,8 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <button class="btn" id="convAllBtn" type="button" hidden>حوّل كل الكتب لنص مشكّل</button>
           <button class="btn" id="biharBtn" type="button" hidden>كمّل بحار الأنوار</button>
           <button class="btn" id="classicsBtn" type="button" hidden>أضف كتب الحديث</button>
+          <button class="btn" id="hadIdxBtn" type="button" hidden>جهّز البحث في الأحاديث</button>
+          <button class="btn" id="hadFindBtn" type="button">ابحث في الأحاديث</button>
           <input id="fileInput" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple>
         </div>
       </header>
@@ -739,7 +746,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
   </div>
 <div id="hadView" class="hview" hidden role="dialog" aria-modal="true" aria-labelledby="hadH">
   <header class="hv-top">
-    <button class="btn ghost small" id="hadClose">رجوع</button>
+    <div class="hv-nav"><button class="btn ghost small" id="hadClose">رجوع</button><button class="btn ghost small" id="hadFind">بحث</button></div>
     <div class="hv-nav"><button class="btn small" id="hadPrev">الحديث السابق</button><button class="btn small" id="hadNext">التالي</button></div>
   </header>
   <div class="hv-body" id="hadBody"></div>
@@ -1070,6 +1077,7 @@ function renderLibrary() {
   $('#convAllBtn').hidden = !canAdd() || (!convAll.running && !left.length);
   biharRender();
   classicsRender();
+  hadIdxRender();
   $('#convAllBtn').textContent = convAll.running ? 'وقّف تحويل الكل' : `حوّل كل الكتب لنص مشكّل (${num(left.length)})`;
   const q = $('#libQ').value.trim();
   const all = [...S.books.values()].filter(b => !baseOf(b)).sort((a, b) => (b.lastRead || b.addedAt || 0) - (a.lastRead || a.addedAt || 0));
@@ -2073,6 +2081,7 @@ function hadRender() {
   const { k, h, d } = HAD.cur, body = $('#hadBody');
   body.textContent = '';
   const pos = d.h.indexOf(h);
+  $('#hadPrev').hidden = $('#hadNext').hidden = false;
   $('#hadPrev').disabled = pos <= 0; $('#hadNext').disabled = pos >= d.h.length - 1;
   const crumb = el('div', { class: 'hv-crumb' }, el('b', { text: hadName(k.b) }), ` · الجزء ${num(k.v)}`, h.k ? ` · ${h.k}` : null, h.bab ? ` · ${h.bab}` : null);
   const text = el('div', { class: 'hv-text', id: 'hadText' }, h.s ? el('span', { class: 'sanad', text: h.t.slice(0, h.s) }) : null, h.t.slice(h.s));
@@ -2342,16 +2351,125 @@ ${h.t}
     st.textContent = same ? 'تم التشكيل. التشكيل آلي، فراجعه.' : 'تم التشكيل، بس فيه كلمات تغيّرت عن الأصل، فقارنه بالنص قبل ما تعتمد عليه.';
   } catch (e) { box.textContent = ''; box.append(h.s ? el('span', { class: 'sanad', text: h.t.slice(0, h.s) }) : '', h.t.slice(h.s)); st.className = 'status err'; st.textContent = errText(e); }
 }
+
+/* ---- البحث في الأحاديث: full-text search in Supabase (table midad_hadith), filled once by the admin button */
+var HSR = { q: '', mode: 'phrase', books: null, rows: [], total: 0, busy: false, running: false, stop: false, missing: null };
+async function hadSearchOpen(push = true) {
+  const v = $('#hadView'), body = $('#hadBody');
+  try { await hadIndex(); } catch { /* the book names fall back to their keys */ }
+  if (push) { try { history.pushState({ hsearch: 1 }, '', '#hadith-search'); HAD.pushed = true; } catch { /* ignore */ } }
+  HAD.cur = null;
+  v.hidden = false; document.body.style.overflow = 'hidden';
+  $('#hadPrev').hidden = $('#hadNext').hidden = true;
+  body.textContent = '';
+  const input = el('input', { type: 'search', id: 'hsQ', value: HSR.q, placeholder: 'اكتب عبارة من الحديث', 'aria-label': 'عبارة من الحديث', enterkeyhint: 'search' });
+  const form = el('form', { class: 'hs-form', onsubmit: e => { e.preventDefault(); HSR.q = input.value.trim(); HSR.rows = []; hadSearchRun(0); } },
+    input, el('button', { class: 'btn primary', text: 'ابحث' }));
+  const modeChips = el('div', { class: 'chips' }, [['phrase', 'العبارة بنفس الترتيب'], ['all', 'كل الكلمات بأي مكان']].map(([m, label]) =>
+    el('button', { type: 'button', text: label, 'aria-pressed': String(HSR.mode === m), onclick: () => { HSR.mode = m; hadSearchOpen(false); if (HSR.q) { HSR.rows = []; hadSearchRun(0); } } })));
+  const names = HAD.idx ? HAD.idx.books : {};
+  const bookChips = el('div', { class: 'chips' }, el('button', { type: 'button', text: 'كل الكتب', 'aria-pressed': String(!HSR.books), onclick: () => { HSR.books = null; hadSearchOpen(false); if (HSR.q) { HSR.rows = []; hadSearchRun(0); } } }),
+    HAD_ORDER.map(b => el('button', { type: 'button', text: names[b] ? names[b].name : b, 'aria-pressed': String(!!HSR.books && HSR.books.includes(b)), onclick: () => {
+      const set = new Set(HSR.books || []); set.has(b) ? set.delete(b) : set.add(b); HSR.books = set.size ? [...set] : null;
+      hadSearchOpen(false); if (HSR.q) { HSR.rows = []; hadSearchRun(0); }
+    } })));
+  body.append(el('h2', { class: 'hv-h', id: 'hadH', text: 'البحث في الأحاديث' }),
+    el('p', { class: 'hint', text: 'ابحث بعبارة من متن الحديث في الكتب الأربعة والوسائل والمستدرك والبحار. التشكيل والهمزات ما تفرق.' }),
+    form, el('div', { class: 'hs-opts' }, modeChips, bookChips),
+    el('div', { class: 'status', id: 'hsStatus', role: 'status' }), el('div', { class: 'hs-res', id: 'hsRes' }));
+  hadSearchShow();
+  if (!HSR.q) setTimeout(() => input.focus(), 60);
+}
+async function hadSearchRun(off) {
+  const st = $('#hsStatus'); if (!st) return;
+  const words = norm(HSR.q).split(' ').filter(w => w.length > 1);
+  if (!words.length) { st.textContent = 'اكتب كلمتين أو أكثر من الحديث.'; return; }
+  HSR.busy = true; st.className = 'status'; st.textContent = 'يبحث…';
+  try {
+    const { data, error } = await sb.rpc('midad_hadith_search', { q: words.join(' '), books: HSR.books, mode: HSR.mode, lim: 30, off });
+    if (error) throw error;
+    HSR.rows = off ? HSR.rows.concat(data) : data;
+    HSR.total = data.length ? Number(data[0].total) : (off ? HSR.total : 0);
+    hadSearchShow();
+  } catch (e) { st.className = 'status err'; st.textContent = errText(e); }
+  finally { HSR.busy = false; }
+}
+function hadSearchShow() {
+  const st = $('#hsStatus'), out = $('#hsRes'); if (!st || !out) return;
+  out.textContent = '';
+  if (!HSR.q) { st.textContent = ''; return; }
+  st.className = 'status';
+  st.textContent = HSR.total ? `لقيت ${num(HSR.total)} حديث.` : 'ما لقيت حديث فيه هالعبارة. جرّب «كل الكلمات بأي مكان»، أو كلمات أقل.';
+  const words = norm(HSR.q).split(' ').filter(Boolean);
+  for (const r of HSR.rows) {
+    const snip = el('span', { class: 's' });
+    // mark the searched words in the excerpt (compared without diacritics)
+    r.snip.split(/(\s+)/).forEach(w => snip.append(words.includes(norm(w)) ? el('mark', { text: w }) : w));
+    out.append(el('button', { class: 'hv-src', onclick: () => hadOpen(r.id) },
+      el('span', { class: 't', text: hadName(r.b) }), el('span', { class: 'c', text: `ج${hadNum(r.v)} ص${hadNum(r.p)} ح${hadNum(r.n)}` }), snip));
+  }
+  if (HSR.rows.length < HSR.total) out.append(el('button', { class: 'btn', text: `اعرض المزيد (${num(HSR.total - HSR.rows.length)} باقي)`, onclick: () => hadSearchRun(HSR.rows.length) }));
+}
+// admin: load every hadith into midad_hadith, volume by volume; a volume already complete is skipped
+async function hadIdxImport() {
+  const btn = $('#hadIdxBtn');
+  if (HSR.running) { HSR.stop = true; btn.textContent = 'يوقّف بعد هالجزء…'; return; }
+  if (!canAdd()) return;
+  HSR.running = true; HSR.stop = false;
+  let done = 0;
+  try {
+    const idx = await hadIndex();
+    const { data: have, error } = await sb.rpc('midad_hadith_loaded'); if (error) throw error;
+    const got = new Map(have.map(x => [x.b + '-' + x.v, Number(x.c)]));
+    const todo = [];
+    for (const b of HAD_ORDER) for (const [v, c] of Object.entries(idx.books[b].vols)) if ((got.get(b + '-' + v) || 0) < c) todo.push([b, +v]);
+    for (const [k, [b, v]] of todo.entries()) {
+      if (HSR.stop) break;
+      btn.textContent = `يجهّز ${hadName(b)} ج${num(v)} (${num(k + 1)} من ${num(todo.length)}) — اضغط للإيقاف`;
+      const d = await hadVol(b, v);
+      const rows = d.h.map(h => { const m = h.t.slice(h.s); return { id: `${b}-${v}-${h.i}`, b, v, i: h.i, n: h.n, p: h.p, t: norm(m).slice(0, 3000), snip: m.slice(0, 260) }; });
+      for (let j = 0; j < rows.length; j += 400) {
+        const { error: e2 } = await sb.from('midad_hadith').upsert(rows.slice(j, j + 400));
+        if (e2) throw e2;
+      }
+      done++;
+      HAD.vols.delete(b + '-' + v);  // free the memory
+    }
+    HSR.missing = null;
+    toast(HSR.stop ? `جهّزت ${num(done)} جزء. اضغط الزر مرة ثانية يكمل.` : 'البحث في الأحاديث جاهز.', 8000);
+  } catch (e) { console.warn(e); toast(errText(e), 8000); }
+  finally { HSR.running = false; hadIdxRender(); }
+}
+function hadIdxRender() {
+  const b = $('#hadIdxBtn'); if (!b || HSR.running) return;
+  b.textContent = 'جهّز البحث في الأحاديث';
+  if (!canAdd() || !S.books) { b.hidden = true; return; }
+  if (HSR.missing == null) {
+    b.hidden = true;
+    Promise.all([hadIndex(), sb.rpc('midad_hadith_loaded')]).then(([idx, r]) => {
+      if (r.error) return;
+      const got = new Map(r.data.map(x => [x.b + '-' + x.v, Number(x.c)]));
+      let miss = 0; for (const bk of HAD_ORDER) for (const [v, c] of Object.entries(idx.books[bk].vols)) if ((got.get(bk + '-' + v) || 0) < c) miss++;
+      HSR.missing = miss; hadIdxRender();
+    }).catch(() => {});
+    return;
+  }
+  b.hidden = !HSR.missing;
+}
+$('#hadIdxBtn').addEventListener('click', hadIdxImport);
+$('#hadFindBtn').addEventListener('click', () => hadSearchOpen());
+$('#hadFind').addEventListener('click', () => hadSearchOpen());
 $('#hadClose').addEventListener('click', () => hadClose());
 $('#hadPrev').addEventListener('click', () => { const { d, h } = HAD.cur, j = d.h.indexOf(h); if (j > 0) hadOpen(`${d.book}-${d.vol}-${d.h[j - 1].i}`); });
 $('#hadNext').addEventListener('click', () => { const { d, h } = HAD.cur, j = d.h.indexOf(h); if (j < d.h.length - 1) hadOpen(`${d.book}-${d.vol}-${d.h[j + 1].i}`); });
 $('#hadView').addEventListener('keydown', e => { if (e.key === 'Escape') hadClose(); });
 window.addEventListener('popstate', () => {
   const m = location.hash.match(/^#hadith-(.+)$/);
-  if (m) hadOpen(m[1], false); else if (!$('#hadView').hidden) { HAD.pushed = false; hadClose(true); }
+  if (m && m[1] === 'search') hadSearchOpen(false);
+  else if (m) hadOpen(m[1], false); else if (!$('#hadView').hidden) { HAD.pushed = false; hadClose(true); }
 });
 // a shared link like /#hadith-kafi-1-123 opens that hadith
-{ const m = location.hash.match(/^#hadith-(.+)$/); if (m) hadOpen(m[1], false); }
+{ const m = location.hash.match(/^#hadith-(.+)$/); if (m) { if (m[1] === 'search') hadSearchOpen(false); else hadOpen(m[1], false); } }
 
 /* ================= poetry scale (العروض) ================= */
 // Claude writes the prosodic (arudi) spelling and splits it into feet. The page then re-derives each
