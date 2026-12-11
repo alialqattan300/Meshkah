@@ -1432,7 +1432,7 @@ ${lines}
 // shown with the sentence it came from, and every book's full entry is one tap away.
 var RAWI = { data: null, loading: null, idx: null, texts: null, q: '', v: '', book: '', imam: '', shown: 0, hits: [], cur: null, ai: null };
 const RAWI_PAGE = 40;
-const RAWI_KIND = { tawthiq: 'توثيق', madh: 'مدح', jarh: 'جرح', madhhab: 'مذهب', majhul: 'جهالة', other: 'أخرى' };
+const RAWI_KIND = { tawthiq: 'توثيق', madh: 'مدح', jarh: 'جرح', madhhab: 'مذهب', majhul: 'جهالة', other: 'أخرى', reported: 'منقول عن غيره', section: 'موضعه في الكتاب' };
 const rawiNorm = s => norm(s).replace(/(^| )ابن(?= )/g, '$1بن');
 
 function rawiLoad() {
@@ -1497,7 +1497,7 @@ function rawiMore() {
     const books = new Set(x.e.map(e => e.b)).size;
     list.append(el('li', null, el('button', { class: 'rawi-item', type: 'button', onclick: () => rawiOpen(i) },
       el('span', { class: 'nm', text: x.name }),
-      el('span', { class: 'vb', 'data-v': x.v, text: x.v }),
+      el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.vn ? el('span', { class: 'meta', text: '(' + x.vn + ')' }) : null,
       x.m.map(m => el('span', { class: 'mtag', text: m })),
       el('span', { class: 'bk', text: books === 1 ? 'في كتاب واحد' : books === 2 ? 'في كتابين' : books <= 10 ? `في ${num(books)} كتب` : `في ${num(books)} كتاباً` }))));
   }
@@ -1537,10 +1537,10 @@ function rawiOpen(i, push = true) {
   P.append(el('div', { class: 'rawi-top' },
     el('h3', { text: x.name }),
     el('div', { class: 'tags' },
-      el('span', { class: 'vb', 'data-v': x.v, text: x.v }),
+      el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.vn ? el('span', { class: 'meta', text: '(' + x.vn + ')' }) : null,
       x.m.map(m => el('span', { class: 'mtag', text: m })),
       el('span', { class: 'meta', text: `مذكور في ${num(new Set(x.e.map(e => e.b)).size)} من كتب الرجال` })),
-    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من ألفاظ المؤلفين (بدون روايات الكشي وكتب التعليقات والتراجم المتأخرة)، والتفصيل تحت مع نص كل قول.' })));
+    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من كلام المؤلفين عن الراوي نفسه، ويقدّم النجاشي والطوسي، ثم العلامة وابن داود وابن الغضائري، ثم الكتب المتأخرة. روايات الكشي وكتب التعليقات ما تدخل فيه. التفصيل تحت مع نص كل قول.' })));
 
   // the scholars' rulings, book by book
   const rs = el('div', { class: 'rawi-sec' }, el('h4', { text: 'أقوال علماء الرجال فيه' }));
@@ -1727,7 +1727,7 @@ async function rawiDrawer(text, pick) {
   st.textContent = f.ids.length > 1 ? `لقيت ${num(f.ids.length)} راوٍ بهالاسم. هذا أقربهم، وتقدر تختار غيره تحت.` : (f.exact ? '' : `بحثت عن «${f.q}».`);
   out.append(el('div', { class: 'rawi-top' },
     el('h3', { text: x.name, style: 'font-size:20px' }),
-    el('div', { class: 'tags' }, el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.m.map(m => el('span', { class: 'mtag', text: m })),
+    el('div', { class: 'tags' }, el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.vn ? el('span', { class: 'meta', text: '(' + x.vn + ')' }) : null, x.m.map(m => el('span', { class: 'mtag', text: m })),
       x.imams.length ? el('span', { class: 'meta', text: 'روى عن: ' + x.imams.join('، ') }) : null)));
   const rs = el('div', { class: 'rawi-sec' }, el('h4', { text: 'أقوال علماء الرجال فيه' }));
   const byBook = new Map();
@@ -2157,7 +2157,7 @@ async function hadRawi(out, name, id) {
     const x = d.n[i];
     const box = el('div', { class: 'hv-rawi' },
       el('h3', { text: x.name }),
-      el('div', { class: 'tags' }, el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.m.map(m => el('span', { class: 'mtag', text: m }))),
+      el('div', { class: 'tags' }, el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.vn ? el('span', { class: 'meta', text: '(' + x.vn + ')' }) : null, x.m.map(m => el('span', { class: 'mtag', text: m }))),
       x.r.filter(r => !r.sec).slice(0, 4).map(r => el('div', { class: 'rul' }, el('span', { class: 't', text: d.books[r.b] ? d.books[r.b].by || d.books[r.b].title : r.b }), el('q', { text: r.c || r.w || '' }))),
       el('div', { class: 'row', style: 'margin-top:10px;gap:6px;flex-wrap:wrap' },
         el('button', { class: 'btn small primary', text: 'صفحته في راوي', onclick: () => { hadClose(); rawiFull(i); } })));
