@@ -132,6 +132,20 @@ def toks(s):
     return [w for w in norm(s).split() if w not in STOP and len(w) > 1]
 
 
+def shingle_seq(ws, k=3):
+    return [hashlib.md5(' '.join(ws[i:i + k]).encode()).digest()[:6] for i in range(max(0, len(ws) - k + 1))]
+
+
+def run_in(seq, other):
+    """longest stretch of consecutive 3-word phrases of seq that also occur in the set other"""
+    best = cur = 0
+    for g in seq:
+        cur = cur + 1 if g in other else 0
+        if cur > best:
+            best = cur
+    return best
+
+
 def shingles(ws, k=3):
     return {hashlib.md5(' '.join(ws[i:i + k]).encode()).digest()[:6] for i in range(max(1, len(ws) - k + 1))} if len(ws) >= k else set()
 
@@ -140,8 +154,14 @@ for h in H:
     st, names = split_sanad(h['t'])
     h['s'] = st
     h['r'] = [[n, rawi_id(n)] for n in names]
-    tw = toks(h['t'][st:])
-    h['sh'] = shingles(tw)
+    mt = h['t'][st:]
+    if h['b'] in ('wasail', 'mustadrak', 'bihar'):
+        # the compiler's notes after the hadith («ورواه الشيخ بإسناده … مثله»، «[بحار الأنوار: …]») are not its wording
+        mt = re.split(r'\s(?:و?رواه|ورواها|ورواهما|ورواه الشيخ|ورواه الصدوق|ورواه الكليني|ورواه في|ورواه البرقي|وكذا الذي قبله|أقول:)\s', mt)[0]
+        mt = re.sub(r'\[[^\]]{0,200}\]', ' ', mt)
+    tw = toks(mt)
+    h['seq'] = shingle_seq(tw)
+    h['sh'] = set(h['seq'])
     h['ws'] = set(tw)
 
 df = collections.Counter()
@@ -176,10 +196,15 @@ for a, h in enumerate(H):
             rel = 'same'
         elif max(ca, cb) >= 0.8 and max(pa, pb) >= 0.55:
             rel = 'part'
-        elif max(ca, cb) >= 0.5:
-            rel = 'meaning'
         else:
-            continue
+            # «بمعناه» was the noisiest kind: two hadiths on one topic share words but not phrases.
+            # Keep it only when most words are shared and a real stretch of the wording carries over.
+            short, other = (h, H[b]) if len(h['seq']) <= len(H[b]['seq']) else (H[b], h)
+            r = run_in(short['seq'], other['sh'])
+            if max(ca, cb) >= 0.6 and r >= 2 and r >= 0.12 * max(1, len(short['seq'])):
+                rel = 'meaning'
+            else:
+                continue
         links[a][b] = rel
         links[b][a] = rel
 
@@ -190,8 +215,8 @@ print('narrators linked', sum(1 for h in H for n in h['r'] if n[1]), 'of', sum(l
 ORDER = {'same': 0, 'part': 1, 'meaning': 2}
 # ---- citations in the fiqh books and the commentary: pages that carry enough of the hadith's distinctive shingles
 CL = Path('/home/claude/meshkah/data/classics')
-want = {g for h in H for g in h['sh'] if df[g] <= 80}
-page_hits = collections.defaultdict(list)  # shingle -> [(book, vol, u, p)]
+want = {g for h in H for g in h['sh'] if df[g] <= 200}
+page_hits = collections.defaultdict(list)  # shingle -> [page ids]
 pages = []
 for b in list(FIQH) + list(SHARH):
     for f in sorted(CL.joinpath(b).glob('v*.json')):
@@ -204,23 +229,43 @@ for b in list(FIQH) + list(SHARH):
                 page_hits[g].append(pid)
 print('library pages', len(pages), 'shingles indexed', len(page_hits))
 for h in H:
-    dist = [g for g in h['sh'] if df[g] <= 80]
-    if len(dist) < 5:
-        h['l'], h['c'] = [], []
+    seqd = h['seq']
+    dist = {g for g in seqd if df[g] <= 80}
+    h['l'], h['c'] = [], []
+    if len(seqd) < 3:
         continue
-    cnt = collections.Counter()
-    for g in dist:
-        for pid in page_hits.get(g, ()):
-            cnt[pid] += 1
+    # for each page: which positions of the hadith's wording it carries
+    posmap = collections.defaultdict(set)
+    for k, g in enumerate(seqd):
+        hits = page_hits.get(g)
+        if hits and len(hits) <= 300:
+            for pid in hits:
+                posmap[pid].add(k)
     lib, com = [], []
-    for pid, c in cnt.most_common(80):
+    for pid, ks in posmap.items():
+        if len(ks) < 3:
+            continue
+        run = cur = 0
+        for k in range(len(seqd)):
+            cur = cur + 1 if k in ks else 0
+            run = max(run, cur)
+        cover = len(ks) / len(seqd)
         b, v, u, p = pages[pid]
+        # a citation is either most of the hadith, or an unbroken quotation of about eight words or more;
+        # a short hadith has to be there nearly whole
+        if len(seqd) <= 6:
+            ok = run >= len(seqd) - 1
+        else:
+            ok = (cover >= 0.5 and run >= 3) or run >= 6
+        if not ok:
+            continue
         if b in SHARH:
-            if h['b'] == 'kafi' and c >= max(5, 0.55 * len(dist)):
-                com.append([b, v, u, p, c])
-        elif c >= max(5, 0.5 * len(dist)) or c >= 14:
-            lib.append([b, v, u, p, c])
-    h['l'] = sorted(lib, key=lambda x: (list(FIQH).index(x[0]), x[1], x[2]))[:30]
+            if h['b'] == 'kafi' and (cover >= 0.55 or run >= 10):
+                com.append([b, v, u, p, run + cover])
+        else:
+            lib.append([b, v, u, p, run + cover])
+    lib.sort(key=lambda x: -x[4])
+    h['l'] = sorted(lib[:30], key=lambda x: (list(FIQH).index(x[0]), x[1], x[2]))
     h['c'] = sorted(com, key=lambda x: -x[4])[:3]
 print('hadiths cited in fiqh books', sum(1 for h in H if h['l']), 'with commentary', sum(1 for h in H if h['c']))
 
