@@ -10,3 +10,15 @@
 | المحاسن | 0275AH/…/0274AhmadBarqi.Mahasin.Shia001115Vols-ara1 |
 | بصائر الدرجات | 0300AH/…/0290IbnHasanSaffar.BasairDarajat.Shia001117-ara1 |
 | وسائل الشيعة (آل البيت، ٣٠ جزءاً) | 1125AH/…/1104IbnHasanHurrCamili.WasailShica.Shia001187Vols-ara1 |
+| مستدرك الوسائل | 1325AH/…/1320NuriTabarsi.MustadrakWasail.Shia001237Vols-ara1.mARkdown |
+| تفسير القمي | 0350AH/…/0329IbnIbrahimQummi.Tafsir.Shia002337Vols-ara1 |
+| تفسير العياشي | 0325AH/…/0320IbnMascudCayyashi.Tafsir.Shia002335Vols-ara1 |
+| التبيان | 0475AH/…/0460ShaykhTusi.Tibyan.Shia002341Vols-ara1 |
+| مجمع البيان | 0550AH/…/0548IbnHasanTabarsi.TafsirMajmacBayan.Shia002359Vols-ara1 |
+| الأمالي، عيون أخبار الرضا، الخصال، كمال الدين، معاني الأخبار (الصدوق) | 0400AH/…/0381IbnBabawayhSaduq.* |
+| الغيبة للنعماني | 0400AH/…/0380IbnIbrahimNucmani.Ghayba.Shia001281-ara1 |
+| الغيبة والأمالي للطوسي | 0475AH/…/0460ShaykhTusi.Ghayba / .Amali |
+| الإرشاد والأمالي للمفيد | 0425AH/…/0413ShaykhMufid.Irshad / .Amali |
+| نهج البلاغة | 0425AH/…/0406SharifRadi.NahjBalagha.Shia20200618-ara1.mARkdown |
+
+التفاسير تنحط في قسم «القرآن الكريم» (الحقل `cat` في index.json)، والإرشاد في «سيرة»، والباقي في «روايات».
