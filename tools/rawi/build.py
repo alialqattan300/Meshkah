@@ -8,8 +8,11 @@ import json, re
 from collections import defaultdict
 from pathlib import Path
 
-NEW_BOOKS = {'naqd', 'taraif', 'jami', 'idah', 'maalim'}
-NAME_CUT = re.compile(r'(?:\s(?:عن|عنه|يروي|روى|روت|رويا|في|له|وله|يجئ|مر|ثقة|ضعيف|كوفي|قمي|من|وفي|الذي)\s|["\.:؛])')
+LONG_CAP = {'jami': 1500, 'wahid': 1500, 'iklil': 1500, 'damad': 1500, 'darajat': 2500, 'takmila': 2500, 'tatmim': 2500, 'amal': 2500, 'tahrir': 2500}
+NO_VERDICT = {'kashshi', 'wahid', 'iklil', 'damad', 'tahrir', 'darajat', 'takmila', 'tatmim', 'jami'}
+NEW_BOOKS = {'naqd', 'taraif', 'jami', 'idah', 'maalim', 'muntajab', 'tahrir', 'damad', 'amal', 'tatmim', 'takmila', 'darajat', 'iklil', 'wahid'}
+HONOR = re.compile(r'^(?:(?:\[|الفقيه|الثقة|الشيخ|شيخنا|السيد|سيدنا|الأمير|الامير|الزاهد|المولى|مولانا|المير|ميرزا|الميرزا|مير|آقا|الحاج|العالم|الفاضل|العلامة|الامام|الإمام|الأديب|الاديب|القاضي|الواعظ|الشريف|النقيب|المحدث|الجليل|الأجل|الاجل|الحكيم|المحقق|الخطيب|الصدر|ابو|أبو)\s+|\S+\s*-?\s*الدين\s+)+')
+NAME_CUT = re.compile(r'(?:\s(?:عن|عنه|يروي|روى|روت|رويا|في|له|وله|يجئ|مر|ثقة|ضعيف|كوفي|قمي|من|وفي|الذي|قوله|كان|عالم|فاضل|فقيه|بلغني|انتهى|سيجئ|عد|رحمه|قدس|شاعر|صالح|ذكره|المتوفى|نزيل)\s|["\.:؛])')
 
 HERE = Path(__file__).parent
 entries = json.loads((HERE / 'entries.json').read_text(encoding='utf-8'))
@@ -27,6 +30,15 @@ BOOK_INFO = {
     'naqd': ('نقد الرجال للتفرشي', 'التفرشي', 1044),
     'jami': ('جامع الرواة للأردبيلي', 'الأردبيلي', 1101),
     'taraif': ('طرائف المقال للبروجردي', 'البروجردي', 1313),
+    'muntajab': ('فهرست منتجب الدين', 'منتجب الدين', 585),
+    'tahrir': ('التحرير الطاووسي', 'صاحب المعالم', 1011),
+    'damad': ('تعليقة الداماد على رجال الكشي', 'الداماد', 1041),
+    'amal': ('أمل الآمل للحر العاملي', 'الحر العاملي', 1104),
+    'darajat': ('الدرجات الرفيعة في طبقات الشيعة', 'السيد علي خان', 1120),
+    'iklil': ('إكليل المنهج للكرباسي', 'الكرباسي', 1175),
+    'tatmim': ('تتميم أمل الآمل', 'القزويني', 1200),
+    'wahid': ('تعليقة الوحيد على منهج المقال', 'الوحيد البهبهاني', 1205),
+    'takmila': ('تكملة أمل الآمل', 'السيد حسن الصدر', 1354),
 }
 
 # ---------- text helpers ----------
@@ -93,7 +105,12 @@ for e in entries:
         e['name'] = head.strip()[:80]
     e['name'] = re.sub(r'\s+', ' ', e['name']).strip(' -،,')
     if e['book'] in NEW_BOOKS:
-        e['name'] = NAME_CUT.split(' ' + e['name'] + ' ', maxsplit=1)[0].strip(' -،,')
+        e['name'] = NAME_CUT.split(' ' + e['name'] + ' ', maxsplit=1)[0].strip(' -،,[]')
+        e['name'] = re.sub(r'\s*\(\d+\)?\s*', ' ', e['name']).strip()
+        stripped = HONOR.sub('', e['name'] + ' ').strip()
+        if len(stripped.split()) >= 2:
+            e['name'] = stripped
+        e['name'] = re.sub(r'[\s\d()٠-٩]+$', '', e['name']).strip()
     if not e['name'] or len(e['text']) < 2 and e['book'] != 'ibndawud':
         continue
     fixed.append(e)
@@ -428,7 +445,8 @@ for key, es in groups.items():
                 rul.append({'t': lab, 'k': kind, 'b': book, 'c': '', 'w': '', 'sec': 1})
         t, s, im = links_for(x)
         teach += t; stud += s; imams += im
-    kinds = {r['k'] for r in rul if not r.get('sec') and r['b'] != 'kashshi'}
+    # commentaries and later works argue over earlier rulings, so they don't decide the summary verdict
+    kinds = {r['k'] for r in rul if not r.get('sec') and r['b'] not in NO_VERDICT}
     if 'tawthiq' in kinds and 'jarh' in kinds:
         verdict = 'مختلف فيه'
     elif 'tawthiq' in kinds:
@@ -458,7 +476,7 @@ for key, es in groups.items():
         'stud': dedup(stud)[:80],
         'r': rul,
         'e': [{'b': x['book'], 'n': x['n'], 's': x['section'],
-               't': x['text'] if x['book'] != 'jami' or len(x['text']) <= 1500 else x['text'][:1500].rsplit(' ', 1)[0] + ' … (بقية من روى عنه في «جامع الرواة» في المكتبة)'} for x in es],
+               't': x['text'] if x['book'] not in LONG_CAP or len(x['text']) <= LONG_CAP[x['book']] else x['text'][:LONG_CAP[x['book']]].rsplit(' ', 1)[0] + ' … (بقية الترجمة في «' + BOOK_INFO[x['book']][0] + '» في المكتبة)'} for x in es],
     })
 
 # resolve teacher/student names to narrator ids where the match is unambiguous

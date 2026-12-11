@@ -450,7 +450,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <section class="rawi" id="rawi" hidden aria-labelledby="rawiH">
         <div>
           <h2 id="rawiH">راوي</h2>
-          <p class="hint">ابحث عن أي راوٍ، وتطلع لك ترجمته من اثني عشر كتاباً رجالياً: رجال النجاشي، ورجال الطوسي وفهرسته، ورجال الكشي، ورجال ابن الغضائري، وخلاصة العلامة، ورجال ابن داود، وإيضاح الاشتباه، ومعالم العلماء، ونقد الرجال، وجامع الرواة، وطرائف المقال. وتطلع لك أحكام العلماء فيه، والأئمة اللي روى عنهم، وشيوخه وتلاميذه.</p>
+          <p class="hint">ابحث عن أي راوٍ، وتطلع لك ترجمته من ٢١ كتاباً في الرجال والتراجم: من رجال النجاشي والطوسي والكشي وابن الغضائري، إلى الخلاصة ورجال ابن داود ونقد الرجال وجامع الرواة وطرائف المقال، ومعها كتب تراجم العلماء مثل فهرست منتجب الدين وأمل الآمل وتكملته، وتعليقات الداماد والوحيد والكرباسي. وتطلع لك أحكام العلماء فيه، والأئمة اللي روى عنهم، وشيوخه وتلاميذه.</p>
         </div>
         <div id="rawiFind">
           <div class="rawi-search">
@@ -1392,7 +1392,7 @@ function rawiMore() {
       el('span', { class: 'nm', text: x.name }),
       el('span', { class: 'vb', 'data-v': x.v, text: x.v }),
       x.m.map(m => el('span', { class: 'mtag', text: m })),
-      el('span', { class: 'bk', text: books === 1 ? 'في كتاب واحد' : `في ${num(books)} كتب` }))));
+      el('span', { class: 'bk', text: books === 1 ? 'في كتاب واحد' : books === 2 ? 'في كتابين' : books <= 10 ? `في ${num(books)} كتب` : `في ${num(books)} كتاباً` }))));
   }
   RAWI.shown += next.length;
   $('#rawiMore').hidden = RAWI.shown >= RAWI.hits.length;
@@ -1433,7 +1433,7 @@ function rawiOpen(i, push = true) {
       el('span', { class: 'vb', 'data-v': x.v, text: x.v }),
       x.m.map(m => el('span', { class: 'mtag', text: m })),
       el('span', { class: 'meta', text: `مذكور في ${num(new Set(x.e.map(e => e.b)).size)} من كتب الرجال` })),
-    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من ألفاظ المؤلفين (بدون روايات الكشي)، والتفصيل تحت مع نص كل قول.' })));
+    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من ألفاظ المؤلفين (بدون روايات الكشي وكتب التعليقات والتراجم المتأخرة)، والتفصيل تحت مع نص كل قول.' })));
 
   // the scholars' rulings, book by book
   const rs = el('div', { class: 'rawi-sec' }, el('h4', { text: 'أقوال علماء الرجال فيه' }));

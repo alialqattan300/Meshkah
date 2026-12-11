@@ -21,6 +21,15 @@ BOOKS = {
     'jami': 'jami.txt',
     'idah': 'idah.txt',
     'maalim': 'maalim.txt',
+    'muntajab': 'muntajab.txt',
+    'tahrir': 'tahrir.txt',
+    'damad': 'damad.txt',
+    'amal': 'amal.txt',
+    'tatmim': 'tatmim.txt',
+    'takmila': 'takmila.txt',
+    'darajat': 'darajat.txt',
+    'iklil': 'iklil.txt',
+    'wahid': 'wahid.txt',
 }
 
 NOISE = [
@@ -64,6 +73,11 @@ def parse_book(key):
         m_head = re.match(r'^### (\|+)\s*(.*)$', line)
         if m_head:
             level, title = len(m_head.group(1)), clean(m_head.group(2))
+            if key == 'damad' and level == 1 and re.search(r'(^|\s)(بن|ابن|أبو|أبي|ابى|ابو)\s', title):
+                flush()
+                name = re.sub(r'^في\s+', '', title)
+                cur = {'book': key, 'n': len(entries) + 1, 'name': name, 'section': '', 'text': ''}
+                continue
             if key == 'kashshi' and level == 1 and title:
                 flush()
                 name = re.sub(r'^(ما روي?|ما روى|في)\s+', '', title)
@@ -75,12 +89,17 @@ def parse_book(key):
             else:
                 sub = title
             continue
-        if key != 'kashshi' and line.startswith('### $'):
+        if key not in ('kashshi', 'damad') and line.startswith('### $'):
             flush()
             head = clean(line.lstrip('#').lstrip().lstrip('$'))
-            m = re.match(r'^[\s$-]*(\d+)\s*(?:[-/]\s*\d+)?\s*-?\s*(.*)$', head)
+            m = re.match(r'^[\s$-]*\(?(\d+)\)?\s*(?:[-/]\s*\d+)?\s*-?\s*(.*)$', head)
             n, rest = (int(m.group(1)), m.group(2)) if m else (None, head)
             cur = {'book': key, 'n': n, 'name': '', 'section': top, 'text': rest + ' '}
+            if key == 'darajat':
+                md = re.match(r'^\s*\(([^)]{3,80})\)\s*(.*)$', rest)
+                if md:
+                    cur['name'] = md.group(1).strip()
+                    cur['text'] = md.group(1) + ' ' + md.group(2) + ' '
             if key == 'ibndawud':
                 cur['name'] = rest.strip()
                 cur['text'] = ''
@@ -174,7 +193,7 @@ def parse_jami():
     return ents
 
 
-NEW_BOOKS = {'naqd', 'taraif', 'jami', 'idah', 'maalim'}
+NEW_BOOKS = {'naqd', 'taraif', 'jami', 'idah', 'maalim', 'muntajab', 'tahrir', 'damad', 'amal', 'tatmim', 'takmila', 'darajat', 'iklil', 'wahid'}
 NAME_CUT = re.compile(r'(?:\s(?:عن|عنه|يروي|روى|روت|رويا|في|له|وله|يجئ|مر|ثقة|ضعيف|كوفي|قمي|من|وفي|الذي)\s|["\.:؛])')
 
 
@@ -183,9 +202,57 @@ def trim_name(n):
     return n or n
 
 
+def parse_tatmim():
+    # entries are numbered lines "# (N) name ..."; footnotes also start "(N)", so keep only the running count
+    ents, cur, last = [], None, 0
+    for raw in body_lines(SRC / BOOKS['tatmim']):
+        s = raw.strip()
+        if not s or re.fullmatch(r'#?\s*PageV\d+P\d+', s):
+            continue
+        m = re.match(r'^#\s*\((\d+)\)\s*(.*)$', s)
+        if m and (last == 0 or 0 < int(m.group(1)) - last <= 12) and not re.match(r'^[\d\s(]', m.group(2)):
+            if cur: ents.append(cur)
+            last = int(m.group(1))
+            cur = {'book': 'tatmim', 'n': last, 'name': '', 'section': '', 'text': m.group(2) + ' '}
+            continue
+        if cur is not None and not s.startswith('###'):
+            cur['text'] += s.lstrip('#~').strip() + ' '
+    if cur: ents.append(cur)
+    for e in ents: e['text'] = clean(re.sub(r'\s+', ' ', e['text']))
+    return ents
+
+
+WAHID_HEAD = re.compile(r'^#\s*(?:قوله\s+)?(?:في\s+)?((?:\S+\s+(?:بن|ابن)\s+\S+|(?:أبو|ابو|أبي|ابى|ابن)\s+\S+)[^:،.]{0,40})')
+
+
+def parse_wahid():
+    ents, cur, started = [], None, False
+    for raw in body_lines(SRC / BOOKS['wahid']):
+        s = raw.strip()
+        if not s or re.fullmatch(r'#?\s*PageV\d+P\d+', s):
+            continue
+        if not started:
+            # the introduction (the rules of rijal) runs until the first entry on «آدم» or «أبان»
+            if re.match(r'^#\s*(?:قوله\s+)?(?:آدم|ادم|أبان|ابان|إبراهيم|ابراهيم)\s+بن', s):
+                started = True
+            else:
+                continue
+        m = WAHID_HEAD.match(s) if s.startswith('# ') else None
+        if m:
+            if cur: ents.append(cur)
+            body = re.sub(r'^#\s*(?:قوله\s+)?(?:في\s+)?', '', s)
+            cur = {'book': 'wahid', 'n': len(ents) + 1, 'name': '', 'section': '', 'text': body + ' '}
+            continue
+        if cur is not None and not s.startswith('###'):
+            cur['text'] += s.lstrip('#~').strip() + ' '
+    if cur: ents.append(cur)
+    for e in ents: e['text'] = clean(re.sub(r'\s+', ' ', e['text']))
+    return ents
+
+
 def main():
     allx = []
-    custom = {'idah': parse_idah, 'maalim': parse_maalim, 'jami': parse_jami}
+    custom = {'idah': parse_idah, 'maalim': parse_maalim, 'jami': parse_jami, 'tatmim': parse_tatmim, 'wahid': parse_wahid}
     for key in BOOKS:
         ents = custom[key]() if key in custom else parse_book(key)
         if key in NEW_BOOKS:
