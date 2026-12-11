@@ -1,0 +1,189 @@
+"""Split each hadith into sanad and matn, link narrators to راوي, and find the same hadith in the other books.
+Writes /home/claude/meshkah/data/hadith/<book>/vNN.json and index.json."""
+import json, re, collections, hashlib
+from pathlib import Path
+
+H = json.load(open(Path(__file__).parent / 'hadiths.json'))
+RAWI = json.load(open('/home/claude/meshkah/data/rawi.json'))
+OUT = Path('/home/claude/meshkah/data/hadith')
+BOOKS = {
+    'kafi': ('الكافي', 'الشيخ الكليني'),
+    'faqih': ('من لا يحضره الفقيه', 'الشيخ الصدوق'),
+    'tahdhib': ('تهذيب الأحكام', 'الشيخ الطوسي'),
+    'istibsar': ('الاستبصار', 'الشيخ الطوسي'),
+}
+
+DIAC = re.compile(r'[ؐ-ًؚ-ٰٟۖ-ۭـ]')
+
+
+def norm(s):
+    s = DIAC.sub('', s)
+    s = re.sub('[إأآٱ]', 'ا', s).replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+    s = re.sub(r'[^ء-ي\s]', ' ', s)
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+HONOR = re.compile(r'\(?\s*(?:عليهم|عليهما|عليه|عليها)\s+السلام\s*\)?|\(?\s*صلى الله عليه و\s*آله(?:\s+وسلم)?\s*\)?|\(?\s*صلوات الله عليه[م]?\s*\)?')
+IMAMS = ['رسول الله', 'النبي', 'أمير المؤمنين', 'أبي عبد الله', 'أبا عبد الله', 'أبو عبد الله', 'أبي جعفر', 'أبا جعفر', 'أبو جعفر',
+         'أبي الحسن', 'أبا الحسن', 'أبو الحسن', 'الرضا', 'الصادق', 'الباقر', 'جعفر بن محمد', 'محمد بن علي', 'موسى بن جعفر', 'علي بن الحسين',
+         'أبي إبراهيم', 'أبا إبراهيم', 'العبد الصالح', 'أبي محمد', 'الحسين بن علي', 'الحسن بن علي', 'علي عليه', 'الماضي', 'أحدهما', 'الفقيه', 'صاحب الزمان', 'أبي القاسم']
+NIMAMS = [norm(x) for x in IMAMS]
+
+
+def split_sanad(t):
+    """Return (index where the matn starts, narrator names in order). The sanad ends at the first Imam."""
+    m = HONOR.search(t)
+    if not m:
+        m2 = re.search(r'قال\s*:', t)
+        return (m2.end() if m2 and m2.start() < 400 else 0), []
+    end = m.end()
+    sanad = t[:m.start()]
+    rest = t[end:]
+    lead = re.match(r'\s*(?:أنه\s+)?(?:قال|قالا|يقول|كتب)?\s*:?\s*', rest)
+    start = end + (lead.end() if lead else 0)
+    if len(sanad) > 600:
+        return start, []
+    s = re.sub(r'^(?:و?(?:ما\s+)?(?:أخبرني|أخبرنا|حدثني|حدثنا|روى|رواه|وروى|روي|عنه|وعنه|وبهذا الاسناد|وبهذا الإسناد|وبالإسناد|وبإسناده))\b[^،]*?(?=عن\b)', '', sanad)
+    parts = re.split(r'[،,]?\s*\bو?عن\b\s*|[،,]\s*', s)
+    names = []
+    for x in parts:
+        x = re.sub(r'\s+(?:قال|قالا|قال\s*:.*|رفعه|يرفعه|مرسلا|مثله|جميعا|كلهم|رفعه إلى)\s*:?.*$', '', x).strip(' :،.')
+        x = re.sub(r'^(?:و|ثم)\s+', '', x)
+        x = re.sub(r'\[|\]', '', x).strip()
+        if not x or len(x) > 60 or len(x.split()) > 8:
+            continue
+        x = x.lstrip('-– ').strip()
+        if any(norm(x).startswith(n) for n in NIMAMS):
+            break
+        if re.match(r'^(?:و?قال|و?روى|عنه|وعنه)$|^و?قال\s', x):
+            continue
+        if x == 'أبيه' and names and norm(names[-1]) == norm('علي بن إبراهيم'):
+            x = 'إبراهيم بن هاشم'
+        if re.match(r'^(?:سألت|سألته|سمعت|قلت|كتبت|كنت|دخلت|أنه|إن|ان|في|إذا|لا|من)\b', x):
+            break
+        names.append(x)
+    return start, names[:14]
+
+
+# ---- narrator lookup: a name in a sanad -> راوي id, only when the match is clear
+by_name = collections.defaultdict(list)
+COMMON1 = set(norm(x) for x in 'محمد علي أحمد احمد الحسن الحسين حسن حسين جعفر عبد إبراهيم ابراهيم موسى يحيى عيسى إسماعيل اسماعيل عمر عثمان سعد سعيد يونس هشام زيد زياد الفضل القاسم العباس حماد محمود يعقوب داود سليمان أبو ابو أبي ابي ابن بشر بكر خالد عمرو'.split())
+for r in RAWI['n']:
+    nn = norm(r['name'])
+    by_name[nn].append((len(r['e']), r['id']))
+    toks = nn.split()
+    # a sanad cites «عمر بن حنظلة» for «عمر بن حنظلة العجلي البكري», «محمد بن مسلم» for «محمد بن مسلم بن رباح»
+    keys = set()
+    for k in range(2, len(toks)):
+        if toks[k - 1] not in ('بن', 'ابو', 'ابي', 'ابن', 'عبد'):
+            keys.add(' '.join(toks[:k]))
+    if toks and toks[0] not in COMMON1 and len(toks) >= 3:
+        keys.add(toks[0])  # «حريز»، «سماعة»، «صفوان»
+    for k in keys:
+        if k != nn:
+            by_name[k].append((len(r['e']) / 2, r['id']))
+for k in by_name:
+    by_name[k].sort(reverse=True)
+
+
+def rawi_id(name):
+    nn = norm(name)
+    nn = re.sub(r'^(?:و|ابو|ابي|ابا)\s+(?=ابي|ابن)', '', nn)
+    c = by_name.get(nn)
+    if not c:
+        return 0
+    if len(c) == 1:
+        return c[0][1]
+    # several people share the name: take the main one only when it is clearly the best known
+    if c[0][0] >= 3 * max(1, c[1][0]) and c[0][0] >= 4:
+        return c[0][1]
+    return 0
+
+
+# ---- matn fingerprints
+STOP = set(norm(x) for x in 'قال قلت له في من عن على الى إلى ان أن لا ما هو هي ذلك هذا عليه السلام ابو ابي عبد الله و او ثم قد كان اذا إذا فقال'.split())
+
+
+def toks(s):
+    s = HONOR.sub(' ', s)
+    return [w for w in norm(s).split() if w not in STOP and len(w) > 1]
+
+
+def shingles(ws, k=3):
+    return {hashlib.md5(' '.join(ws[i:i + k]).encode()).digest()[:6] for i in range(max(1, len(ws) - k + 1))} if len(ws) >= k else set()
+
+
+for h in H:
+    st, names = split_sanad(h['t'])
+    h['s'] = st
+    h['r'] = [[n, rawi_id(n)] for n in names]
+    tw = toks(h['t'][st:])
+    h['sh'] = shingles(tw)
+    h['ws'] = set(tw)
+
+df = collections.Counter()
+for h in H:
+    df.update(h['sh'])
+inv = collections.defaultdict(list)
+for idx, h in enumerate(H):
+    for g in h['sh']:
+        if df[g] <= 40:
+            inv[g].append(idx)
+
+links = collections.defaultdict(dict)
+for a, h in enumerate(H):
+    cnt = collections.Counter()
+    for g in h['sh']:
+        if df[g] <= 40:
+            for b in inv[g]:
+                if b != a:
+                    cnt[b] += 1
+    A = len(h['sh'])
+    for b, c in cnt.items():
+        if c < 3 or b in links[a]:
+            continue
+        wa, wb = h['ws'], H[b]['ws']
+        inter = len(wa & wb)
+        ca, cb = inter / max(1, len(wa)), inter / max(1, len(wb))
+        if min(ca, cb) >= 0.72:
+            rel = 'same'
+        elif max(ca, cb) >= 0.8:
+            rel = 'part'
+        elif max(ca, cb) >= 0.5:
+            rel = 'meaning'
+        else:
+            continue
+        links[a][b] = rel
+        links[b][a] = rel
+
+stats = collections.Counter(r for d in links.values() for r in d.values())
+print('links', {k: v // 2 for k, v in stats.items()}, 'with any', sum(1 for d in links.values() if d))
+print('narrators linked', sum(1 for h in H for n in h['r'] if n[1]), 'of', sum(len(h['r']) for h in H))
+
+ORDER = {'same': 0, 'part': 1, 'meaning': 2}
+# where the hadith's page sits in the library copy of the same volume (data/classics), so «افتح في الكتاب» can jump there
+PNO = {}
+for b in BOOKS:
+    for f in Path('/home/claude/meshkah/data/classics', b).glob('v*.json'):
+        d = json.load(open(f))
+        PNO[(b, d['vol'])] = {p: k for k, p in enumerate(d['pno'])}
+
+vols = collections.defaultdict(list)
+for a, h in enumerate(H):
+    xs = sorted(links[a].items(), key=lambda kv: (ORDER[kv[1]], list(BOOKS).index(H[kv[0]]['b']), H[kv[0]]['v'], H[kv[0]]['i']))[:40]
+    vols[(h['b'], h['v'])].append({
+        'i': h['i'], 'n': h['n'], 'p': h['p'], 'u': PNO.get((h['b'], h['v']), {}).get(h['p'], -1), 'k': h['k'], 'bab': h['bab'], 't': h['t'], 's': h['s'], 'r': h['r'],
+        'x': [[H[b]['id'], rel, H[b]['p'], H[b]['n']] for b, rel in xs],
+    })
+if OUT.exists():
+    for f in OUT.rglob('*.json'):
+        f.unlink()
+idx = {'v': 1, 'source': 'OpenITI (github.com/OpenITI)', 'books': {}}
+for (b, v), hs in vols.items():
+    d = OUT / b
+    d.mkdir(parents=True, exist_ok=True)
+    json.dump({'book': b, 'vol': v, 'h': hs}, open(d / f'v{v:02d}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+for b, (name, by) in BOOKS.items():
+    vs = sorted(v for (bb, v) in vols if bb == b)
+    idx['books'][b] = {'name': name, 'by': by, 'vols': {str(v): len(vols[(b, v)]) for v in vs}}
+json.dump(idx, open(OUT / 'index.json', 'w'), ensure_ascii=False)
