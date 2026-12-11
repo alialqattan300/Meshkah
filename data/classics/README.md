@@ -22,3 +22,5 @@
 | نهج البلاغة | 0425AH/…/0406SharifRadi.NahjBalagha.Shia20200618-ara1.mARkdown |
 
 التفاسير تنحط في قسم «القرآن الكريم» (الحقل `cat` في index.json)، والإرشاد في «سيرة»، والباقي في «روايات».
+
+`split.py` ينظّف النص بـ `tools/bihar/clean.py`: يشيل رموز OpenITI (`NoteV…` و`$`) ويحط «باب» عنوان في الوسائل والمحاسن والبصائر. ولتنظيف الأجزاء الموجودة: `python3 tools/bihar/clean.py data/classics`، وكل جزء يتغير ياخذ `rev` أعلى في `index.json` فالزر يرفعه من جديد.
