@@ -8,6 +8,9 @@ import json, re
 from collections import defaultdict
 from pathlib import Path
 
+NEW_BOOKS = {'naqd', 'taraif', 'jami', 'idah', 'maalim'}
+NAME_CUT = re.compile(r'(?:\s(?:عن|عنه|يروي|روى|روت|رويا|في|له|وله|يجئ|مر|ثقة|ضعيف|كوفي|قمي|من|وفي|الذي)\s|["\.:؛])')
+
 HERE = Path(__file__).parent
 entries = json.loads((HERE / 'entries.json').read_text(encoding='utf-8'))
 
@@ -19,6 +22,11 @@ BOOK_INFO = {
     'ghadairi': ('رجال ابن الغضائري', 'ابن الغضائري', 450),
     'khulasa': ('خلاصة الأقوال للعلامة الحلي', 'العلامة الحلي', 726),
     'ibndawud': ('رجال ابن داود الحلي', 'ابن داود', 740),
+    'idah': ('إيضاح الاشتباه للعلامة الحلي', 'العلامة في الإيضاح', 726),
+    'maalim': ('معالم العلماء لابن شهرآشوب', 'ابن شهرآشوب', 588),
+    'naqd': ('نقد الرجال للتفرشي', 'التفرشي', 1044),
+    'jami': ('جامع الرواة للأردبيلي', 'الأردبيلي', 1101),
+    'taraif': ('طرائف المقال للبروجردي', 'البروجردي', 1313),
 }
 
 # ---------- text helpers ----------
@@ -84,6 +92,8 @@ for e in entries:
         head = re.split(r'[،,.:؛]| - |\s(?:روى|له كتاب|له كتب|ثقة|يكنى|من أصحاب|مولى)\s', src, maxsplit=1)[0]
         e['name'] = head.strip()[:80]
     e['name'] = re.sub(r'\s+', ' ', e['name']).strip(' -،,')
+    if e['book'] in NEW_BOOKS:
+        e['name'] = NAME_CUT.split(' ' + e['name'] + ' ', maxsplit=1)[0].strip(' -،,')
     if not e['name'] or len(e['text']) < 2 and e['book'] != 'ibndawud':
         continue
     fixed.append(e)
@@ -329,7 +339,29 @@ def clean_link(n):
     return n
 
 
+CODE_IMAM = {'ل': 'رسول الله ﷺ', 'ي': 'أمير المؤمنين علي (ع)', 'ن': 'الإمام الحسن (ع)', 'سين': 'الإمام الحسين (ع)',
+             'ين': 'الإمام السجاد (ع)', 'قر': 'الإمام الباقر (ع)', 'ق': 'الإمام الصادق (ع)', 'ظم': 'الإمام الكاظم (ع)',
+             'ضا': 'الإمام الرضا (ع)', 'ج': 'الإمام الجواد (ع)', 'دي': 'الإمام الهادي (ع)', 'كر': 'الإمام العسكري (ع)'}
+RX_CODES_BR = re.compile(r'\[([^\]]{1,30})\]')
+RX_CODES_Q = re.compile(r'"\s*([^"\s]{1,3})\s*"')
+RX_JAMI_TO = None
+
+
+def code_imams(e):
+    out = []
+    if e['book'] == 'jami':
+        head = e['text'].split('(مح)')[0].split('(س)')[0]
+        for m in RX_CODES_BR.finditer(head):
+            for c in re.split(r'[.\s]+', m.group(1)):
+                if c in CODE_IMAM: out.append(CODE_IMAM[c])
+    elif e['book'] == 'taraif':
+        for m in RX_CODES_Q.finditer(e['text'][:400]):
+            if m.group(1) in CODE_IMAM: out.append(CODE_IMAM[m.group(1)])
+    return out
+
+
 def links_for(e):
+    global RX_JAMI_TO
     nt = norm(e['text'])
     teach, stud, imams = [], [], []
     for m in RX_FROM.finditer(nt):
@@ -347,6 +379,14 @@ def links_for(e):
         if rx is None:
             continue
         for m in rx.finditer(nt):
+            n = clean_link(m.group(1))
+            if n.split()[0] not in STOP and len(n.split()) >= 2 and not imam_of(n):
+                stud.append(n)
+    imams += code_imams(e)
+    if e['book'] == 'jami':
+        if RX_JAMI_TO is None:
+            RX_JAMI_TO = re.compile(r'(?<![ء-ي])عنه ' + NAME_AFTER + r' (?:في|و?عن|مرتين|جميعا)(?![ء-ي])')
+        for m in RX_JAMI_TO.finditer(nt):
             n = clean_link(m.group(1))
             if n.split()[0] not in STOP and len(n.split()) >= 2 and not imam_of(n):
                 stud.append(n)
@@ -375,7 +415,7 @@ narrators = []
 for key, es in groups.items():
     es.sort(key=lambda x: (BOOK_ORDER.index(x['book']), x['n'] or 0))
     # display name: the longest name among the early books, trimmed
-    cand = [x['name'] for x in es if x['book'] in ('najashi', 'tusi_fihrist', 'khulasa', 'tusi_rijal', 'ibndawud')] or [es[0]['name']]
+    cand = [x['name'] for x in es if x['book'] in ('najashi', 'tusi_fihrist', 'khulasa', 'tusi_rijal', 'ibndawud', 'naqd')] or [es[0]['name']]
     name = max(cand, key=lambda s: (len(norm(s).split()) <= 9, len(s)))
     name = tidy_name(name)
     rul, teach, stud, imams = [], [], [], []
@@ -414,10 +454,11 @@ for key, es in groups.items():
         'v': verdict,
         'm': madh,
         'imams': dedup(imams),
-        'teach': dedup(teach)[:40],
-        'stud': dedup(stud)[:40],
+        'teach': dedup(teach)[:60],
+        'stud': dedup(stud)[:80],
         'r': rul,
-        'e': [{'b': x['book'], 'n': x['n'], 's': x['section'], 't': x['text']} for x in es],
+        'e': [{'b': x['book'], 'n': x['n'], 's': x['section'],
+               't': x['text'] if x['book'] != 'jami' or len(x['text']) <= 1500 else x['text'][:1500].rsplit(' ', 1)[0] + ' … (بقية من روى عنه في «جامع الرواة» في المكتبة)'} for x in es],
     })
 
 # resolve teacher/student names to narrator ids where the match is unambiguous
