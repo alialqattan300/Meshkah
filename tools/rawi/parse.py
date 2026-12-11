@@ -16,6 +16,11 @@ BOOKS = {
     'ghadairi': 'ghadairi.txt',
     'khulasa': 'khulasa.txt',
     'ibndawud': 'ibndawud.txt',
+    'naqd': 'naqd.txt',
+    'taraif': 'taraif.txt',
+    'jami': 'jami.txt',
+    'idah': 'idah.txt',
+    'maalim': 'maalim.txt',
 }
 
 NOISE = [
@@ -73,7 +78,7 @@ def parse_book(key):
         if key != 'kashshi' and line.startswith('### $'):
             flush()
             head = clean(line.lstrip('#').lstrip().lstrip('$'))
-            m = re.match(r'^[\s$-]*(\d+)\s*(?:-\s*\d+)?\s*-?\s*(.*)$', head)
+            m = re.match(r'^[\s$-]*(\d+)\s*(?:[-/]\s*\d+)?\s*-?\s*(.*)$', head)
             n, rest = (int(m.group(1)), m.group(2)) if m else (None, head)
             cur = {'book': key, 'n': n, 'name': '', 'section': top, 'text': rest + ' '}
             if key == 'ibndawud':
@@ -92,10 +97,100 @@ def parse_book(key):
     return entries
 
 
+def joined_text(key):
+    out = []
+    for raw in body_lines(SRC / BOOKS[key]):
+        s = raw.strip()
+        if not s or re.fullmatch(r'PageV\d+P\d+', s):
+            continue
+        if s.startswith('~~'):
+            out.append(' ' + s[2:])
+        else:
+            out.append('\n' + s.lstrip('#').strip())
+    return clean(re.sub(r'[ \t]+', ' ', ''.join(out)))
+
+
+def parse_idah():
+    ents, cur = [], None
+    for raw in body_lines(SRC / BOOKS['idah']):
+        s = raw.strip()
+        m = re.match(r'^###\s*\|{2,}\s*\[(\d+)\]\s*(.*)$', s)
+        if m:
+            if cur: ents.append(cur)
+            name = clean(m.group(2)).rstrip(':： ')
+            cur = {'book': 'idah', 'n': int(m.group(1)), 'name': name, 'section': '', 'text': name + ': '}
+            continue
+        if cur is None or not s or s.startswith('###') or re.fullmatch(r'PageV\d+P\d+', s):
+            continue
+        cur['text'] += ' ' + s.lstrip('#~').strip()
+    if cur: ents.append(cur)
+    for e in ents: e['text'] = clean(re.sub(r'\s+', ' ', e['text']))
+    return ents
+
+
+def parse_maalim():
+    t = joined_text('maalim').replace('\n', ' ')
+    t = re.sub(r'\{فصل في:?[^}]*\}', ' ', t)
+    parts = re.split(r'(?:(?<=\s)|^)(\d{1,4})\s*\{([^}]{1,60})\}', t)
+    ents = []
+    for i in range(1, len(parts) - 2, 3):
+        n, nm, rest = int(parts[i]), parts[i + 1].strip(), parts[i + 2]
+        text = clean(re.sub(r'\{([^}]*)\}', r'\1', nm + rest))
+        name = re.split(r'[:،.]', text, maxsplit=1)[0].strip()
+        ents.append({'book': 'maalim', 'n': n, 'name': name[:80], 'section': '', 'text': text})
+    return ents
+
+
+JAMI_MARK = re.compile(r'\((?:مح|س)\)')
+
+
+def parse_jami():
+    # A header line names a narrator and ends with the source mark (مح) or (س); the lines under it
+    # list who narrated from him and where. Several short headers can share one line.
+    lines = joined_text('jami').split('\n')
+    ents, cur = [], None
+    def is_header(seg):
+        seg = seg.strip()
+        if not seg or re.match(r'^(عنه|عن|وعنه|و?في\s*\[)', seg):
+            return False
+        before = seg.split(' في [')[0]
+        first = re.split(r'[\[(،]', seg, maxsplit=1)[0].split()[:7]
+        if 'عن' in first or 'عنه' in first:
+            return False
+        return bool(re.match(r'^[^\s]+ (?:بن|ابن|أبو|ابو)', seg)) and ' عنه ' not in ' ' + before[:40] + ' '
+    for ln in lines:
+        ln = ln.strip()
+        if not ln:
+            continue
+        pieces = re.split(r'(?:(?<=\(مح\))|(?<=\(س\)))\s+', ln)
+        for seg in pieces:
+            if is_header(seg) and (JAMI_MARK.search(seg) or re.search(r'\[(?:جش|صه|ست|ق|قر|ظم|ضا|ين|ل|ي|كش|غض)[\].]', seg[:200])):
+                if cur: ents.append(cur)
+                name = re.split(r'[\[(،]', seg, maxsplit=1)[0].strip()
+                cur = {'book': 'jami', 'n': len(ents) + 1, 'name': name[:80], 'section': '', 'text': seg}
+            elif cur is not None:
+                cur['text'] += ' ' + seg
+    if cur: ents.append(cur)
+    return ents
+
+
+NEW_BOOKS = {'naqd', 'taraif', 'jami', 'idah', 'maalim'}
+NAME_CUT = re.compile(r'(?:\s(?:عن|عنه|يروي|روى|روت|رويا|في|له|وله|يجئ|مر|ثقة|ضعيف|كوفي|قمي|من|وفي|الذي)\s|["\.:؛])')
+
+
+def trim_name(n):
+    n = NAME_CUT.split(' ' + n + ' ', maxsplit=1)[0].strip(' -،')
+    return n or n
+
+
 def main():
     allx = []
+    custom = {'idah': parse_idah, 'maalim': parse_maalim, 'jami': parse_jami}
     for key in BOOKS:
-        ents = parse_book(key)
+        ents = custom[key]() if key in custom else parse_book(key)
+        if key in NEW_BOOKS:
+            for e in ents:
+                e['name'] = trim_name(e['name'])
         print(key, len(ents))
         allx += ents
     OUT.write_text(json.dumps(allx, ensure_ascii=False), encoding='utf-8')
