@@ -1822,6 +1822,10 @@ $('#biharBtn').addEventListener('click', biharImport);
 // library owner. Each volume gets a fixed id, so pressing the button again picks up where it stopped.
 var CLS = { running: false, stop: false, index: null };
 var clsId = v => `cls-${v.book}-v${String(v.vol).padStart(3, '0')}`;
+// a volume whose text was fixed after it was uploaded gets a higher "rev" in index.json and a new
+// file name, so the button uploads it again and every device downloads the new copy
+var clsPath = v => clsId(v) + (v.rev > 1 ? `.r${v.rev}` : '') + '.json';
+var clsTodo = v => { const b = S.books.get(clsId(v)); return !b || (v.rev > 1 && b.assetId !== clsPath(v)); };
 async function clsIndex() {
   if (!CLS.index) { const r = await fetch('/data/classics/index.json'); if (!r.ok) throw new Error('ما قدرت أحمّل قائمة الكتب'); CLS.index = await r.json(); }
   return CLS.index;
@@ -1830,12 +1834,13 @@ async function clsUpload(v) {
   const r = await fetch('/data/classics/' + v.file); if (!r.ok) throw new Error('ما قدرت أحمّل ' + v.title);
   const src = await r.json();
   const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
-  const id = clsId(v), path = `${id}.json`;
+  const id = clsId(v), path = clsPath(v), old = S.books.get(id) && S.books.get(id).assetId;
   const blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: 'OpenITI' })], { type: 'application/json' });
   const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json', upsert: true });
   if (up.error) throw up.error;
   const { error } = await sb.from('midad_books').upsert({ id, title: v.title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
   if (error) throw error;
+  if (old && old !== path) sb.storage.from(BUCKET).remove([old]).catch(() => {});
   return id;
 }
 async function classicsImport() {
@@ -1845,7 +1850,7 @@ async function classicsImport() {
   let uploaded = 0; const failed = [];
   try {
     const idx = await clsIndex();
-    const todo = idx.vols.filter(v => !S.books.has(clsId(v)));
+    const todo = idx.vols.filter(clsTodo);
     for (const [k, v] of todo.entries()) {
       if (CLS.stop) break;
       $('#classicsBtn').textContent = `يرفع ${v.title} (${num(k + 1)} من ${num(todo.length)}) — اضغط للإيقاف`;
@@ -1858,7 +1863,7 @@ async function classicsImport() {
     for (const b of S.books.values()) if (/^\s*(تفسير|التبيان|مجمع البيان)/.test(b.title) && S.cats[b.id] !== 'القرآن الكريم') { S.cats[b.id] = 'القرآن الكريم'; moved++; }
     if (uploaded || moved) await saveCats().catch(e => console.warn(e));
     await loadLibrary();
-    const left = idx.vols.filter(v => !S.books.has(clsId(v))).length;
+    const left = idx.vols.filter(clsTodo).length;
     toast([uploaded ? `رفعت ${num(uploaded)} جزء.` : '', left ? `باقي ${num(left)} جزء، اضغط الزر مرة ثانية يكمل.` : 'كل كتب الحديث صارت في مكتبتك.',
       failed.length ? `ما زبط: ${failed.slice(0, 5).join('، ')}.` : ''].filter(Boolean).join(' '), 12000);
   } catch (e) { console.warn(e); toast(errText(e), 8000); }
@@ -1870,7 +1875,7 @@ function classicsRender() {
   b.textContent = 'أضف كتب الحديث';
   if (!canAdd() || !S.books) { b.hidden = true; return; }
   if (!CLS.index) { b.hidden = true; clsIndex().then(classicsRender).catch(() => {}); return; }
-  b.hidden = CLS.index.vols.every(v => S.books.has(clsId(v)));
+  b.hidden = !CLS.index.vols.some(clsTodo);
 }
 $('#classicsBtn').addEventListener('click', classicsImport);
 
@@ -2516,14 +2521,17 @@ async function migrateLocal() {
   if ($('#readView').hidden) renderLibrary();
 }
 async function loadBookFile(b) {
+  // a re-uploaded book (file name ending in .rN.json) replaces the copy kept on this device
+  const versioned = b.assetId && /\.r\d+\.json$/.test(b.assetId);
   let f = memFiles.get(b.id) || await IDB.get('files', b.id);
+  if (f && versioned && (await IDB.get('text', 'asset:' + b.id)) !== b.assetId) f = null;
   if (f) return f;
   if (!b.assetId) return null;
   toast('يحمّل الكتاب…', 30000);
   const { data, error } = await sb.storage.from(BUCKET).download(b.assetId);
   if (error) throw error;
   f = data;
-  try { await IDB.put('files', b.id, f); } catch { memFiles.set(b.id, f); }
+  try { await IDB.put('files', b.id, f); if (versioned) await IDB.put('text', 'asset:' + b.id, b.assetId); } catch { memFiles.set(b.id, f); }
   $('#toast').hidden = true;
   return f;
 }
