@@ -11,6 +11,12 @@ so the library's «أضف كتب الحديث» button uploads them again.
   verse stays, the tags go.
 - PageV0MP001, "ms 0183", "## EDITOR|", "## | باب", a "#" after a word: other OpenITI tags.
 - "(1) المجلس الأول …": a session of الأمالي, turned into a "## " heading (books in MAJLIS_BOOKS).
+- "$$" / "$$$": OpenITI markers before a name in the rijal books; "@QUR@04" / "@HAD021": quote tags;
+  "~:section:": a section tag; "[empty]": a page OpenITI left blank. All go.
+- "%~%": OpenITI's mark between the two halves of a verse, written " * " as in the rest of the books.
+- "[INTRODUCTION]": OpenITI's English label for an introduction heading, written "[مقدمة]".
+- "## الباب (7) حيدر، رجلان [] 1 - حيدر …" and "## [title] long text": a heading that took the first
+  entry or paragraph with it; the text moves to its own line under the heading.
 - "12 - باب ...": a chapter, turned into a "## " heading (books listed in BAB_BOOKS). When the
   first hadith follows on the same line, it moves to its own line under the heading.
 """
@@ -36,11 +42,37 @@ ABWAB = re.compile(r'^أبواب\s')
 #   "(6605) 1 - محمد بن يعقوب" (الوسائل)، "397 - عنه" (المحاسن)، "(1) حدثنا" (البصائر)
 HADITH = re.compile(rf'\s(?:\({D}+\)\s*)?{D}+\s*-\s|\s\({D}+\)\s+(?=حدثنا|حدثني|أخبرنا|اخبرنا|أخبرني|عن\s|روى|قال)')
 TITLE_MAX = 250
+MULTI_DOLLAR = re.compile(r'(?:(?<=\s)|^)\${2,3}(?=\s|$)', re.M)
+QUOTE_TAG = re.compile(r'[ \t]*@(?:QUR|HAD)@?\d+[ \t]*')
+SECTION_TAG = re.compile(r'[ \t]*~:[a-z]+:[ \t]*')
+HEMISTICH = re.compile(r'[ \t]*%~%[ \t]*')
+# "## [عنوان] نص طويل": the bracketed part is the heading, the rest a paragraph that came with it
+BRACKET_HEAD = re.compile(r'^## (\[[^\]]{3,}\])\s+(?!\[)(.{80,})$')
+
+
+def split_heading(l):
+    """A heading line that took the text after it: the heading, then the text on its own line."""
+    if not l.startswith('## '):
+        return [l]
+    if ' [] ' in l:  # خلاصة الأقوال: "## الباب (7) حيدر، رجلان [] 1 - حيدر بن نعيم …"
+        title, rest = l.split(' [] ', 1)
+        return [title, rest.strip()]
+    m = BRACKET_HEAD.match(l)
+    if m:
+        return ['## ' + m.group(1), m.group(2).strip()]
+    return [l]
 
 
 def strip_markers(text):
+    if text.strip() == '[empty]':
+        return ''
     text = NOTE.sub(' ', text)
+    text = MULTI_DOLLAR.sub('', text)
     text = DOLLAR.sub('', text)
+    text = QUOTE_TAG.sub(' ', text)
+    text = SECTION_TAG.sub('\n', text)
+    text = HEMISTICH.sub(' * ', text)
+    text = text.replace('[INTRODUCTION]', '[مقدمة]')
     text = LINK.sub('', text)
     text = OTHER.sub(' ', text)
     text = MID_HEADING.sub('\n## ', text)
@@ -51,7 +83,12 @@ def strip_markers(text):
         l = re.sub(r'^## (?:##\s*)*\|*\s*', '## ', l)  # "## ## | أبواب" / "## | 96 - باب"
         l = re.sub(rf'^\|+\s*(?={D}+\s*-\s*باب)', '## ', l)  # "|| 181 - باب"
         if l and l != '##' and not TAG_LINE.match(l):
-            lines.append(l)
+            for part in split_heading(l):
+                # "## الباب (2) هاشم، رجلان [] 1" then "- هاشم بن عتبة …": the number joins its entry
+                if lines and re.fullmatch(rf'{D}+', lines[-1]) and part.startswith('- '):
+                    lines[-1] += ' ' + part
+                elif part:
+                    lines.append(part)
     return '\n'.join(lines)
 
 
