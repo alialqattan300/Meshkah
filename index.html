@@ -366,6 +366,52 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .entry-t.clip { max-height: 13.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
 .rawi-ai { border-radius: 12px; background: var(--accent-soft); padding: 12px 14px; font-family: var(--f-read); font-size: 16.5px; line-height: 2; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
 .rawi-note { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+/* ---------- hadith page ---------- */
+.hview { position: fixed; inset: 0; z-index: 60; background: var(--paper); overflow-y: auto; overscroll-behavior: contain; }
+.hv-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px var(--gut-r) 10px var(--gut-l); background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.hv-top .hv-nav { display: flex; gap: 6px; }
+.hv-body { max-width: 860px; margin: 0 auto; padding: 18px var(--gut-r) 60px var(--gut-l); }
+.hv-crumb { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.hv-crumb b { color: var(--accent); font-weight: 600; }
+.hv-h { font-family: var(--f-display); font-size: 26px; margin: 4px 0 2px; }
+.hv-cite { color: var(--muted); font-size: 14px; }
+.hv-card { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--page-shadow); }
+.hv-text { font-family: var(--f-read); font-size: calc(21px * var(--fs, 1)); line-height: 2.2; padding: 18px 20px 6px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.hv-text .sanad { color: var(--muted); font-size: .86em; }
+.hv-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 14px; border-top: 1px dashed var(--line); margin-top: 6px; }
+.hv-acts .status { flex-basis: 100%; }
+.hv-tabs { margin-top: 22px; display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.hv-tabs button { border: 0; background: none; padding: 9px 12px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; }
+.hv-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.hv-tabs .cnt { display: inline-block; min-width: 20px; margin-inline-start: 4px; padding: 0 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+.hv-panel { padding: 14px 0; }
+.hv-grp { margin: 4px 0 14px; }
+.hv-grp h4 { margin: 0 0 6px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.hv-src { display: block; width: 100%; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
+.hv-src:hover { border-color: var(--accent); }
+.hv-src .t { font-weight: 600; } .hv-src .c { color: var(--muted); font-size: 13px; margin-inline-start: 6px; }
+.hv-src .s { display: block; margin-top: 4px; font-family: var(--f-read); font-size: 15.5px; line-height: 1.9; color: var(--ink); opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hv-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hv-chain .ar { color: var(--muted); }
+.hv-chain button { border: 1px solid var(--line); background: var(--surface); border-radius: 20px; padding: 5px 12px; font-size: 14px; }
+.hv-chain button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.hv-chain span.nolink { border: 1px dashed var(--line); border-radius: 20px; padding: 5px 12px; font-size: 14px; color: var(--muted); }
+.hv-rawi { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.hv-rawi h3 { margin: 0 0 6px; font-size: 18px; }
+.hv-rawi .rul { margin-top: 8px; font-size: 14px; line-height: 1.8; }
+.hv-rawi .rul .t { color: var(--accent); font-weight: 600; margin-inline-end: 6px; }
+.hv-takh { font-family: var(--f-read); font-size: 17px; line-height: 2; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; user-select: text; -webkit-user-select: text; }
+.hv-takh + .row { margin-top: 8px; }
+.hv-cmp { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+.hv-cmph { font-size: 14px; margin-bottom: 4px; }
+.hv-cmpl { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.hv-cmpt { font-family: var(--f-read); font-size: 16.5px; line-height: 2.05; }
+.hv-cmpt mark { background: var(--hl-1); color: inherit; border-radius: 3px; padding: 0 2px; }
+.hv-treew { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; -webkit-overflow-scrolling: touch; }
+.hv-tree { display: block; margin: 0 auto; font-family: var(--f-ui); }
+@media (max-width: 600px) { .hv-tabs { flex-wrap: nowrap; overflow-x: auto; } .hv-tabs button { white-space: nowrap; } }
+@media (max-width: 600px) { .hv-text { font-size: calc(19px * var(--fs, 1)); padding: 14px 14px 4px; } .hv-h { font-size: 22px; } }
 </style>
 </head>
 <body>
@@ -689,7 +735,15 @@ details.item summary { cursor: pointer; font-weight: 500; }
     <button data-act="quiz">اختبرني</button>
     <button data-act="search">ابحث</button>
     <button data-act="rawi">الراوي</button>
+    <button data-act="hadith" hidden>صفحة الحديث</button>
   </div>
+<div id="hadView" class="hview" hidden role="dialog" aria-modal="true" aria-labelledby="hadH">
+  <header class="hv-top">
+    <button class="btn ghost small" id="hadClose">رجوع</button>
+    <div class="hv-nav"><button class="btn small" id="hadPrev">الحديث السابق</button><button class="btn small" id="hadNext">التالي</button></div>
+  </header>
+  <div class="hv-body" id="hadBody"></div>
+</div>
   <div id="toast" hidden role="status" aria-live="polite"></div>
 </div>
 
@@ -1923,6 +1977,381 @@ function classicsRender() {
   b.hidden = !CLS.index.vols.some(clsTodo);
 }
 $('#classicsBtn').addEventListener('click', classicsImport);
+
+/* ================= hadith page =================
+   Every hadith of الكافي، الفقيه، التهذيب، الاستبصار has a page: its text, where else it is reported,
+   the men of its sanad and a ready takhrij. Data: /data/hadith/<book>/vNN.json, built by tools/hadith. */
+var HAD = { idx: null, vols: new Map(), cur: null, pushed: false, tab: 'src' };
+const HAD_ORDER = ['kafi', 'faqih', 'tahdhib', 'istibsar', 'wasail', 'mustadrak', 'bihar'];
+const HAD_RX = /^(kafi|faqih|tahdhib|istibsar|wasail|mustadrak|bihar)-(\d+)-(\d+)$/;
+const HAD_REL = { same: 'ورد بنفسه', part: 'جزء منه أو هو جزء من حديث أطول', meaning: 'ورد بمعناه' };
+const HAD_TITLES = [['kafi', /^(?:اصول |فروع |روضه )?الكافي/], ['faqih', /لا يحضره الفقيه/], ['tahdhib', /تهذيب الاحكام/], ['istibsar', /الاستبصار/],
+  ['wasail', /وسائل الشيعه/], ['mustadrak', /مستدرك الوسائل/], ['bihar', /بحار الانوار/]];
+async function hadIndex() {
+  if (!HAD.idx) { const r = await fetch('/data/hadith/index.json'); if (!r.ok) throw new Error('hadith index ' + r.status); HAD.idx = await r.json(); }
+  return HAD.idx;
+}
+async function hadVol(b, v) {
+  const key = b + '-' + v;
+  if (!HAD.vols.has(key)) HAD.vols.set(key, fetch(`/data/hadith/${b}/v${String(v).padStart(2, '0')}.json`).then(r => {
+    if (!r.ok) throw new Error('hadith ' + key + ' ' + r.status);
+    return r.json();
+  }).then(async d => {
+    d.byI = new Map(d.h.map(h => [h.i, h]));
+    // وسائل الشيعة، المستدرك والبحار keep each hadith as a span of the library pages: rebuild the text from them
+    const meta = HAD.idx.books[b];
+    if (meta && meta.pages) {
+      const r = await fetch(meta.pages.replace('{v:03d}', String(v).padStart(3, '0')));
+      if (!r.ok) throw new Error('pages ' + key + ' ' + r.status);
+      const pg = (await r.json()).pages;
+      for (const h of d.h) {
+        const [p0, o0, p1, o1] = h.a;
+        let t = p0 === p1 ? pg[p0].slice(o0, o1) : pg[p0].slice(o0);
+        for (let q = p0 + 1; q < p1; q++) t += '\n' + pg[q];
+        if (p1 > p0) t += '\n' + pg[p1].slice(0, o1);
+        h.t = t.replace(/^\s*\(?[\d٠-٩]+\)?\s*(?:\/\s*[\d٠-٩]+)?\s*[\d٠-٩]*\s*-?\s*/, '').replace(/\s+/g, ' ').trim();
+        h.s = Math.min(h.s, h.t.length);
+      }
+    }
+    return d;
+  }).catch(e => { HAD.vols.delete(key); throw e; }));
+  return HAD.vols.get(key);
+}
+function hadSplitId(id) { const m = HAD_RX.exec(id || ''); return m ? { b: m[1], v: +m[2], i: +m[3] } : null; }
+function hadLibId(b, v) { const t = HAD.idx && HAD.idx.books[b] ? HAD.idx.books[b].libid : 'cls-' + b + '-v{v:03d}'; return t.replace('{v:03d}', String(v).padStart(3, '0')); }
+async function hadGet(id) { const k = hadSplitId(id); if (!k) return null; const d = await hadVol(k.b, k.v); const h = d.byI.get(k.i); return h ? { k, h, d } : null; }
+function hadName(b) { return HAD.idx && HAD.idx.books[b] ? HAD.idx.books[b].name : b; }
+// citation numbers carry no thousands separator: ح٣٢٣٣, not ح٣٬٢٣٣
+const hadNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+function hadCite(b, v, p, n) { return `${hadName(b)} ج${hadNum(v)} ص${hadNum(p)} ح${hadNum(n)}`; }
+// the book open in the reader, as [book, volume] in the hadith data, or null
+function hadBookOf(b) {
+  if (!b) return null;
+  const m = /^cls-(kafi|faqih|tahdhib|istibsar|wasail|mustadrak)-v(\d+)$/.exec(b.id || '') || /^(bihar)-v(\d+)$/.exec(b.id || '');
+  if (m) return [m[1], +m[2]];
+  const t = norm(b.title || '');
+  // «فروع الكافي - الجزء الثالث (مشكول)»: drop the note in brackets before reading the volume
+  for (const [k, rx] of HAD_TITLES) if (rx.test(t)) { const v = volSplit({ id: b.id, title: (b.title || '').replace(/\s*\([^)]*\)\s*$/, '') }).vol; return v ? [k, v] : null; }
+  return null;
+}
+async function hadFromSelection(text) {
+  const bv = hadBookOf(S.cur && S.cur.b);
+  if (!bv) return;
+  let d;
+  try { await hadIndex(); d = await hadVol(bv[0], bv[1]); } catch (e) { toast('ما قدرت أحمّل أحاديث هالجزء. ' + errText(e), 6000); return; }
+  const q = norm(text).split(' ').filter(w => w.length > 1);
+  if (q.length < 3) { toast('حدد كلمات أكثر من الحديث (ثلاث كلمات على الأقل).'); return; }
+  for (const h of d.h) if (!h._n) h._n = ' ' + norm(h.t) + ' ';
+  const tries = [q, q.slice(0, 8), q.slice(-8), q.slice(0, 5)];
+  for (const t of tries) {
+    const s = ' ' + t.join(' ') + ' ';
+    const hit = d.h.find(h => h._n.includes(s));
+    if (hit) { await hadOpen(`${bv[0]}-${bv[1]}-${hit.i}`); return; }
+  }
+  toast('ما لقيت هالنص في أحاديث هالجزء. جرّب تحدد سطر من وسط الحديث.', 6000);
+}
+async function hadOpen(id, push = true) {
+  const v = $('#hadView'), body = $('#hadBody');
+  try { await hadIndex(); } catch (e) { toast('ما قدرت أحمّل صفحة الحديث. ' + errText(e), 6000); return; }
+  const got = await hadGet(id).catch(() => null);
+  if (!got) { toast('ما لقيت هالحديث.'); return; }
+  if (push) { try { history.pushState({ hadith: id }, '', '#hadith-' + id); HAD.pushed = true; } catch { /* ignore */ } }
+  HAD.cur = got;
+  v.hidden = false; document.body.style.overflow = 'hidden';
+  hadRender();
+  v.scrollTop = 0;
+  $('#hadClose').focus({ preventScroll: true });
+}
+function hadClose(fromHistory) {
+  $('#hadView').hidden = true; document.body.style.overflow = '';
+  HAD.cur = null;
+  if (!fromHistory && location.hash.startsWith('#hadith-')) {
+    if (HAD.pushed) { HAD.pushed = false; history.back(); } else try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ }
+  }
+}
+function hadRender() {
+  const { k, h, d } = HAD.cur, body = $('#hadBody');
+  body.textContent = '';
+  const pos = d.h.indexOf(h);
+  $('#hadPrev').disabled = pos <= 0; $('#hadNext').disabled = pos >= d.h.length - 1;
+  const crumb = el('div', { class: 'hv-crumb' }, el('b', { text: hadName(k.b) }), ` · الجزء ${num(k.v)}`, h.k ? ` · ${h.k}` : null, h.bab ? ` · ${h.bab}` : null);
+  const text = el('div', { class: 'hv-text', id: 'hadText' }, h.s ? el('span', { class: 'sanad', text: h.t.slice(0, h.s) }) : null, h.t.slice(h.s));
+  const st = el('div', { class: 'status', id: 'hadStatus', role: 'status' });
+  const libId = hadLibId(k.b, k.v);
+  const acts = el('div', { class: 'hv-acts' },
+    el('button', { class: 'btn small', text: 'شكّل', onclick: hadTashkeel }),
+    el('button', { class: 'btn small', text: 'انسخ الحديث', onclick: () => { copyText($('#hadText').textContent + '\n' + hadCite(k.b, k.v, h.p, h.n)); toast('انسخ الحديث مع مصدره.'); } }),
+    el('button', { class: 'btn small', text: 'انسخ الرابط', onclick: () => { copyText(location.origin + location.pathname + '#hadith-' + hadId(k, h)); toast('انسخ رابط صفحة الحديث.'); } }),
+    S.books && S.books.has(libId) && h.u >= 0 ? el('button', { class: 'btn small', text: 'افتح في الكتاب', onclick: () => hadOpenInBook(libId, h.u) }) : null,
+    st);
+  const srcN = h.x.length, rawN = h.r.length, cmpN = h.x.filter(x => x[1] !== 'meaning').length;
+  const TABS = [['src', 'في المصادر', srcN], ['cmp', 'مقابلة المتون', cmpN], ['sanad', 'رجال السند', rawN], ['tree', 'شجرة الإسناد', null],
+    ['lib', 'في المكتبة', (h.l || []).length], ['sharh', 'الشروح', (h.c || []).length], ['takh', 'التخريج', null]];
+  if (!TABS.some(t => t[0] === HAD.tab)) HAD.tab = 'src';
+  const tabs = el('div', { class: 'hv-tabs', role: 'tablist' },
+    TABS.map(([t, label, c]) =>
+      el('button', { role: 'tab', 'aria-selected': String(HAD.tab === t), onclick: () => { HAD.tab = t; hadRender(); } }, label, c != null ? el('span', { class: 'cnt', text: num(c) }) : null)));
+  const panel = el('div', { class: 'hv-panel', role: 'tabpanel' });
+  body.append(crumb, el('h2', { class: 'hv-h', id: 'hadH', text: `الحديث ${hadNum(h.n)}` }), el('div', { class: 'hv-cite', text: `الجزء ${hadNum(k.v)}، الصفحة ${hadNum(h.p)}` }),
+    el('div', { class: 'hv-card' }, text, acts), tabs, panel);
+  if (HAD.tab === 'src') hadSources(panel, h);
+  else if (HAD.tab === 'cmp') hadCompare(panel, k, h);
+  else if (HAD.tab === 'sanad') hadSanad(panel, h);
+  else if (HAD.tab === 'tree') hadTree(panel, k, h);
+  else if (HAD.tab === 'lib') hadLibrary(panel, h, 'l');
+  else if (HAD.tab === 'sharh') hadLibrary(panel, h, 'c');
+  else hadTakhrij(panel, k, h);
+}
+function hadId(k, h) { return `${k.b}-${k.v}-${h.i}`; }
+function hadSources(panel, h) {
+  if (!h.x.length) { panel.append(el('p', { class: 'hint', text: 'ما لقيت هالحديث في كتب الحديث الثانية. يمكن ورد بلفظ مختلف كثير، أو في كتب مو موجودة هني.' })); return; }
+  for (const rel of ['same', 'part', 'meaning']) {
+    const list = h.x.filter(x => x[1] === rel);
+    if (!list.length) continue;
+    const g = el('div', { class: 'hv-grp' }, el('h4', { text: `${HAD_REL[rel]} (${num(list.length)})` }));
+    for (const [id, , p, n] of list) {
+      const k = hadSplitId(id);
+      const snip = el('span', { class: 's', text: '…' });
+      g.append(el('button', { class: 'hv-src', onclick: () => hadOpen(id) },
+        el('span', { class: 't', text: hadName(k.b) }), el('span', { class: 'c', text: `ج${hadNum(k.v)} ص${hadNum(p)} ح${hadNum(n)}` }), snip));
+      hadGet(id).then(r => { snip.textContent = r ? r.h.t.slice(r.h.s, r.h.s + 220) : ''; }).catch(() => { snip.textContent = ''; });
+    }
+    panel.append(g);
+  }
+  panel.append(el('p', { class: 'hint', text: 'الربط بين الكتب آلي بحسب تشابه ألفاظ المتن، فراجع النص قبل ما تعتمد عليه.' }));
+}
+const HAD_NOLINK = /^(?:عدة من أصحابنا|بعض أصحابنا|بعض أصحابه|أبيه|رجل|عنه|غير واحد|جماعة|عمن ذكره|جميعا)$/;
+function hadSanad(panel, h) {
+  if (!h.r.length) { panel.append(el('p', { class: 'hint', text: 'هالحديث مرسل أو سنده محذوف، فما فيه رجال سند أعرضهم.' })); return; }
+  const out = el('div');
+  const chain = el('div', { class: 'hv-chain' });
+  h.r.forEach(([name, id], j) => {
+    if (j) chain.append(el('span', { class: 'ar', text: '←', 'aria-hidden': 'true' }));
+    if (HAD_NOLINK.test(name.trim())) { chain.append(el('span', { class: 'nolink', text: name })); return; }
+    const b = el('button', { text: name, 'aria-pressed': 'false', onclick: () => { $$('.hv-chain button', chain).forEach(x => x.setAttribute('aria-pressed', String(x === b))); hadRawi(out, name, id); } });
+    chain.append(b);
+  });
+  panel.append(el('p', { class: 'hint', text: 'اضغط على أي اسم وتطلع لك أقوال علماء الرجال فيه.' }), chain, out);
+}
+async function hadRawi(out, name, id) {
+  out.textContent = '';
+  const st = el('div', { class: 'status', text: 'يحمّل كتب الرجال…' }); out.append(st);
+  try { await rawiLoad(); } catch (e) { st.textContent = 'ما قدرت أحمّل كتب الرجال. ' + errText(e); return; }
+  const d = RAWI.data;
+  let ids = [];
+  if (id) { const ix = d.n.findIndex(n => n.id === id); if (ix >= 0) ids = [ix]; }
+  const f = rawiFind(name);
+  for (const i of f.ids) if (!ids.includes(i)) ids.push(i);
+  if (!ids.length) { st.textContent = `ما لقيت «${name}» في كتب الرجال.`; return; }
+  const show = i => {
+    out.textContent = '';
+    const x = d.n[i];
+    const box = el('div', { class: 'hv-rawi' },
+      el('h3', { text: x.name }),
+      el('div', { class: 'tags' }, el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.m.map(m => el('span', { class: 'mtag', text: m }))),
+      x.r.filter(r => !r.sec).slice(0, 4).map(r => el('div', { class: 'rul' }, el('span', { class: 't', text: d.books[r.b] ? d.books[r.b].by || d.books[r.b].title : r.b }), el('q', { text: r.c || r.w || '' }))),
+      el('div', { class: 'row', style: 'margin-top:10px;gap:6px;flex-wrap:wrap' },
+        el('button', { class: 'btn small primary', text: 'صفحته في راوي', onclick: () => { hadClose(); rawiFull(i); } })));
+    if (ids.length > 1) box.append(el('p', { class: 'hint', style: 'margin-top:10px', text: `فيه ${num(ids.length)} بهالاسم في كتب الرجال، وهذا أشهرهم. غيره:` }),
+      el('div', { class: 'chips', style: 'margin-top:6px' }, ids.filter(j => j !== i).slice(0, 6).map(j => el('button', { text: d.n[j].name.slice(0, 50), onclick: () => show(j) }))));
+    out.append(box);
+  };
+  show(ids[0]);
+}
+function hadTakhrij(panel, k, h) {
+  const rows = [[k.b, k.v, h.p, h.n]];
+  for (const [id, rel, p, n] of h.x) if (rel !== 'meaning') { const t = hadSplitId(id); rows.push([t.b, t.v, p, n]); }
+  rows.sort((a, b) => HAD_ORDER.indexOf(a[0]) - HAD_ORDER.indexOf(b[0]) || a[1] - b[1] || a[2] - b[2]);
+  const seen = new Set();
+  const parts = rows.map(r => hadCite(...r)).filter(s => !seen.has(s) && seen.add(s));
+  const meaning = h.x.filter(x => x[1] === 'meaning').map(([id, , p, n]) => { const t = hadSplitId(id); return hadCite(t.b, t.v, p, n); });
+  const line = parts.join('؛ ') + '.' + (meaning.length ? ` وورد بمعناه في: ${meaning.slice(0, 6).join('؛ ')}.` : '');
+  panel.append(el('p', { class: 'hint', text: 'تخريج جاهز تنسخه للحاشية. يجمع مواضع الحديث في الكتب الأربعة ثم الوسائل والمستدرك والبحار.' }),
+    el('div', { class: 'hv-takh', text: line }),
+    el('div', { class: 'row' }, el('button', { class: 'btn small primary', text: 'انسخ التخريج', onclick: () => { copyText(line); toast('انسخ التخريج.'); } })));
+}
+
+/* ---- مقابلة المتون: word-by-word against the other reports of the same hadith */
+function hadWords(s) { return s.split(/\s+/).filter(Boolean); }
+function hadLCS(a, b) {
+  // marks which words of a and b belong to their longest common run (compared without diacritics)
+  const A = a.map(w => norm(w)), B = b.map(w => norm(w)), n = A.length, m = B.length;
+  const L = new Uint16Array((n + 1) * (m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i * (m + 1) + j] = A[i] && A[i] === B[j] ? L[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(L[(i + 1) * (m + 1) + j], L[i * (m + 1) + j + 1]);
+  const ka = new Array(n).fill(false), kb = new Array(m).fill(false);
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] && A[i] === B[j]) { ka[i] = kb[j] = true; i++; j++; }
+    else if (L[(i + 1) * (m + 1) + j] >= L[i * (m + 1) + j + 1]) i++; else j++;
+  }
+  return [ka, kb];
+}
+function hadMarked(words, keep) {
+  const out = el('div', { class: 'hv-cmpt' });
+  words.forEach((w, k) => { if (k) out.append(' '); out.append(keep[k] ? w : el('mark', { text: w })); });
+  return out;
+}
+async function hadCompare(panel, k, h) {
+  const list = h.x.filter(x => x[1] !== 'meaning').slice(0, 8);
+  if (!list.length) { panel.append(el('p', { class: 'hint', text: 'ما فيه رواية ثانية لهالحديث بنفس اللفظ أقارنها فيه.' })); return; }
+  panel.append(el('p', { class: 'hint', text: 'متن هالحديث مقابل كل رواية ثانية له، كلمة بكلمة. الكلمات الملوّنة هي اللي تختلف بين الروايتين، والمقارنة بدون التشكيل.' }));
+  const base = hadWords(h.t.slice(h.s));
+  const box = el('div'); panel.append(box);
+  for (const [id, rel, p, n] of list) {
+    const t = hadSplitId(id);
+    const row = el('div', { class: 'hv-cmp' }, el('div', { class: 'hv-cmph' }, el('b', { text: hadName(t.b) }), ` ج${hadNum(t.v)} ص${hadNum(p)} ح${hadNum(n)}`,
+      el('span', { class: 'hint', text: rel === 'part' ? ' · جزء' : '' })), el('div', { class: 'hint', text: '…' }));
+    box.append(row);
+    hadGet(id).then(r => {
+      if (!r) return;
+      let other = hadWords(r.h.t.slice(r.h.s));
+      if (base.length * other.length > 1.2e6) other = other.slice(0, Math.floor(1.2e6 / Math.max(1, base.length)));
+      const [ka, kb] = hadLCS(base, other);
+      const diff = kb.filter(x => !x).length + ka.filter(x => !x).length;
+      row.lastChild.replaceWith(el('div', {},
+        el('div', { class: 'hv-cmpl', text: `هالحديث (${num(ka.filter(x => !x).length)} كلمة ما وردت هناك)` }), hadMarked(base, ka),
+        el('div', { class: 'hv-cmpl', text: `${hadName(t.b)} (${num(kb.filter(x => !x).length)} كلمة ما وردت هنا)` }), hadMarked(other, kb),
+        diff ? null : el('p', { class: 'hint', text: 'اللفظ متطابق.' })));
+    }).catch(() => { row.lastChild.textContent = 'ما قدرت أحمّل الرواية.'; });
+  }
+}
+
+/* ---- شجرة الإسناد: the chains of this hadith and its other reports, from the Imam down to each book */
+const HAD_IMAM_RX = /(رسول الله|النبي|أمير المؤمنين|أبي عبد الله|أبا عبد الله|أبو عبد الله|أبي جعفر الثاني|أبي جعفر|أبا جعفر|أبو جعفر|أبي الحسن الرضا|الرضا|أبي الحسن الثالث|أبي الحسن موسى|أبي الحسن|أبا الحسن|أبو الحسن|أبي إبراهيم|العبد الصالح|أبي محمد|الصادق|الباقر|علي بن الحسين|الحسين بن علي|الحسن بن علي|أحدهما|صاحب الزمان)[^،]{0,20}?(?:عليه|عليهما|عليهم|صلى الله)/;
+function hadImam(h) { const m = HAD_IMAM_RX.exec(h.t.slice(0, Math.max(h.s, 0) + 30)); return m ? m[1].replace(/^(أبا|أبو)\s/, 'أبي ') : 'المعصوم'; }
+async function hadTree(panel, k, h) {
+  const items = [[hadId(k, h), h]];
+  for (const [id, rel] of h.x) if (rel !== 'meaning' && items.length < 8) { const r = await hadGet(id).catch(() => null); if (r && r.h.r.length) items.push([id, r.h]); }
+  const chains = items.filter(([, x]) => x.r.length);
+  if (!chains.length) { panel.append(el('p', { class: 'hint', text: 'ما فيه سند متصل أرسم له شجرة.' })); return; }
+  // node per narrator (compared without diacritics); depth counted from the Imam at the top
+  const key = n => norm(n).replace(/^(?:و|ابن ابي|ابي)\s+(?=\S)/, m => m.trim() === 'و' ? '' : m);
+  const nodes = new Map(), edges = [];
+  const add = (kk, label, depth) => { const o = nodes.get(kk); if (!o) nodes.set(kk, { label, depth, order: nodes.size }); else o.depth = Math.max(o.depth, depth); return kk; };
+  const imamKeys = new Map();
+  chains.forEach(([id, x], ci) => {
+    const im = hadImam(x), ik = 'imam:' + norm(im); imamKeys.set(ik, im); add(ik, im, 0);
+    const names = x.r.map(r => r[0]).reverse();  // Imam side first
+    let prev = ik;
+    names.forEach((nm, j) => { const kk = add(key(nm), nm, j + 1); edges.push([prev, kk, ci]); prev = kk; });
+    const t = hadSplitId(id);
+    const leaf = add('book:' + id, `${hadName(t.b)} ج${hadNum(t.v)} ح${hadNum(x.n)}`, 99);
+    edges.push([prev, leaf, ci]);
+  });
+  // push every child below its parent, then put the books on the last row
+  for (let pass = 0; pass < 12; pass++) for (const [a, b] of edges) if (!b.startsWith('book:') && nodes.get(b).depth <= nodes.get(a).depth) nodes.get(b).depth = nodes.get(a).depth + 1;
+  const maxD = Math.max(...[...nodes.entries()].filter(([kk]) => !kk.startsWith('book:')).map(([, o]) => o.depth));
+  for (const [kk, o] of nodes) if (kk.startsWith('book:')) o.depth = maxD + 1;
+  const rows = [];
+  for (const [kk, o] of nodes) (rows[o.depth] = rows[o.depth] || []).push(kk);
+  const colW = 150, rowH = 64, pad = 20;
+  const width = Math.max(...rows.map(r => (r ? r.length : 0))) * colW + pad * 2, height = rows.length * rowH + pad;
+  const pos = new Map();
+  rows.forEach((r, d) => { if (!r) return; r.sort((a, b) => nodes.get(a).order - nodes.get(b).order); r.forEach((kk, x) => pos.set(kk, [width - pad - colW * (x + 0.5) - (width - pad * 2 - r.length * colW) / 2, pad + d * rowH + 14])); });
+  const NS = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(NS, t); for (const [x, y] of Object.entries(a)) e.setAttribute(x, y); return e; };
+  const svg = mk('svg', { viewBox: `0 0 ${width} ${height}`, width, height, class: 'hv-tree', role: 'img', 'aria-label': 'شجرة إسناد الحديث' });
+  const colors = ['var(--accent)', '#b5651d', '#6a4c93', '#1f77b4', '#c0392b', '#2e8b57', '#8e6c00', '#555'];
+  const seen = new Set();
+  for (const [a, b, ci] of edges) {
+    const sk = a + '>' + b; if (seen.has(sk)) continue; seen.add(sk);
+    const [x1, y1] = pos.get(a), [x2, y2] = pos.get(b);
+    svg.append(mk('path', { d: `M${x1},${y1 + 10} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2 - 12}`, fill: 'none', stroke: colors[ci % colors.length], 'stroke-width': 1.6, opacity: .85 }));
+  }
+  for (const [kk, o] of nodes) {
+    const [x, y] = pos.get(kk), isBook = kk.startsWith('book:'), isImam = kk.startsWith('imam:');
+    const g = mk('g', {});
+    const label = o.label.length > 22 ? o.label.slice(0, 21) + '…' : o.label;
+    const w = Math.min(colW - 10, 18 + label.length * 7.2);
+    g.append(mk('rect', { x: x - w / 2, y: y - 12, width: w, height: 24, rx: 12, fill: isBook ? 'var(--accent)' : isImam ? 'var(--ink)' : 'var(--surface)', stroke: 'var(--line)' }));
+    const t = mk('text', { x, y: y + 4.5, 'text-anchor': 'middle', 'font-size': 12, fill: isBook ? 'var(--accent-ink)' : isImam ? 'var(--paper)' : 'var(--ink)' });
+    t.textContent = label; g.append(t);
+    const title = mk('title', {}); title.textContent = o.label; g.append(title);
+    if (isBook) { g.style.cursor = 'pointer'; g.addEventListener('click', () => hadOpen(kk.slice(5))); }
+    svg.append(g);
+  }
+  panel.append(el('p', { class: 'hint', text: `طرق هالحديث (${num(chains.length)}) من المعصوم فوق إلى الكتب تحت. الاسم اللي يتكرر بين الطرق هو مدار الحديث، يعني الراوي اللي تلتقي عنده الطرق. اضغط على اسم الكتاب يفتح الحديث فيه.` }),
+    el('div', { class: 'hv-treew', dir: 'ltr' }, svg));
+  // a wide tree opens centred on the Imam, so the top of the tree is in view on a phone
+  const w = svg.parentNode; requestAnimationFrame(() => { w.scrollLeft = Math.max(0, (w.scrollWidth - w.clientWidth) / 2); });
+}
+
+/* ---- في المكتبة / الشروح: pages of the fiqh books and the commentary that quote the hadith */
+function hadLibrary(panel, h, field) {
+  const list = h[field] || [];
+  const names = field === 'l' ? HAD.idx.lib : HAD.idx.sharh;
+  if (!list.length) {
+    panel.append(el('p', { class: 'hint', text: field === 'l' ? 'ما لقيت هالحديث منقول في كتب الفقه اللي في المكتبة (الجواهر، المدارك، المسالك، الروضة البهية).' : 'ما لقيت شرح لهالحديث. الشرح الموجود حالياً «شرح أصول الكافي» للمازندراني، ويشرح أصول الكافي والروضة بس.' }));
+    return;
+  }
+  panel.append(el('p', { class: 'hint', text: field === 'l' ? 'صفحات كتب الفقه اللي نقلت هالحديث أو استدلت فيه. البحث آلي بتشابه الألفاظ.' : 'موضع شرح هالحديث.' }));
+  const by = new Map();
+  for (const x of list) { if (!by.has(x[0])) by.set(x[0], []); by.get(x[0]).push(x); }
+  for (const [b, xs] of by) {
+    const g = el('div', { class: 'hv-grp' }, el('h4', { text: `${names[b] || b} (${num(xs.length)})` }));
+    for (const [, v, u, p] of xs) {
+      const id = `cls-${b}-v${String(v).padStart(3, '0')}`, have = S.books && S.books.has(id);
+      const snip = el('span', { class: 's', text: '…' });
+      g.append(el('button', { class: 'hv-src', onclick: () => { if (have) hadOpenInBook(id, u); else toast('هالكتاب مو في مكتبتك للحين. اضغط «أضف كتب الحديث» في المكتبة.', 6000); } },
+        el('span', { class: 't', text: names[b] || b }), el('span', { class: 'c', text: `ج${hadNum(v)} ص${hadNum(p)}` }), snip));
+      hadPage(b, v, u).then(t => { snip.textContent = hadAround(t, h) || t.slice(0, 220); }).catch(() => { snip.textContent = ''; });
+    }
+    panel.append(g);
+  }
+}
+var HAD_PAGES = new Map();
+function hadPage(b, v, u) {
+  const key = b + v;
+  if (!HAD_PAGES.has(key)) HAD_PAGES.set(key, fetch(`/data/classics/${b}/v${String(v).padStart(3, '0')}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { HAD_PAGES.delete(key); throw e; }));
+  return HAD_PAGES.get(key).then(d => d.pages[u] || '');
+}
+// the part of a page where the hadith is quoted: the first run of its words
+function hadAround(page, h) {
+  const words = hadWords(h.t.slice(h.s)).map(w => norm(w)).filter(w => w.length > 2);
+  const pw = page.split(/\s+/);
+  for (let i = 0; i < pw.length - 3; i++) {
+    const a = norm(pw[i]);
+    const k = words.indexOf(a);
+    if (k >= 0 && words[k + 1] === norm(pw[i + 1]) && words[k + 2] === norm(pw[i + 2])) return '…' + pw.slice(Math.max(0, i - 6), i + 34).join(' ') + '…';
+  }
+  return '';
+}
+function hadOpenInBook(libId, u) {
+  hadClose();
+  if (S.cur && S.cur.b.id === libId) { S.cur.R.scrollTo(u, 0); return; }
+  openBook(libId, { u, f: 0 });
+}
+async function hadTashkeel() {
+  const { k, h } = HAD.cur, st = $('#hadStatus'), box = $('#hadText');
+  st.className = 'status'; st.textContent = 'يشكّل الحديث…';
+  const prompt = `أنت مدقق لغوي متخصص في ضبط النصوص العربية بالشكل.
+المطلوب: اكتب نص الحديث التالي من كتاب «${hadName(k.b)}» كما هو حرفياً، مع التشكيل الكامل الصحيح حسب الإعراب، ومنها أسماء الرواة في السند.
+لا تغيّر ولا تحذف ولا تضيف أي كلمة. أرجع النص المشكّل فقط، بدون مقدمة ولا شرح ولا Markdown.
+${GUARD}
+<book>
+${h.t}
+</book>`;
+  try {
+    const sample = await getSampler();
+    const res = await sample(prompt, { onText: ({ text }) => { box.textContent = text; } });
+    const out = res.text.trim();
+    // the model must not change the words: compare without diacritics
+    const same = norm(out) === norm(h.t);
+    box.textContent = out;
+    st.className = same ? 'status' : 'status err';
+    st.textContent = same ? 'تم التشكيل. التشكيل آلي، فراجعه.' : 'تم التشكيل، بس فيه كلمات تغيّرت عن الأصل، فقارنه بالنص قبل ما تعتمد عليه.';
+  } catch (e) { box.textContent = ''; box.append(h.s ? el('span', { class: 'sanad', text: h.t.slice(0, h.s) }) : '', h.t.slice(h.s)); st.className = 'status err'; st.textContent = errText(e); }
+}
+$('#hadClose').addEventListener('click', () => hadClose());
+$('#hadPrev').addEventListener('click', () => { const { d, h } = HAD.cur, j = d.h.indexOf(h); if (j > 0) hadOpen(`${d.book}-${d.vol}-${d.h[j - 1].i}`); });
+$('#hadNext').addEventListener('click', () => { const { d, h } = HAD.cur, j = d.h.indexOf(h); if (j < d.h.length - 1) hadOpen(`${d.book}-${d.vol}-${d.h[j + 1].i}`); });
+$('#hadView').addEventListener('keydown', e => { if (e.key === 'Escape') hadClose(); });
+window.addEventListener('popstate', () => {
+  const m = location.hash.match(/^#hadith-(.+)$/);
+  if (m) hadOpen(m[1], false); else if (!$('#hadView').hidden) { HAD.pushed = false; hadClose(true); }
+});
+// a shared link like /#hadith-kafi-1-123 opens that hadith
+{ const m = location.hash.match(/^#hadith-(.+)$/); if (m) hadOpen(m[1], false); }
 
 /* ================= poetry scale (العروض) ================= */
 // Claude writes the prosodic (arudi) spelling and splits it into feet. The page then re-derives each
@@ -3222,6 +3651,7 @@ document.addEventListener('selectionchange', debounce(() => {
   S.selRange = range.cloneRange();
   const raw = sel.toString().split('\n').map(l => l.replace(/[ \t\u00a0]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   S.lastSel = { text, raw, u: S.cur.R.unitOf(range.startContainer) };
+  $('#selbar [data-act="hadith"]').hidden = !hadBookOf(S.cur.b);
   const rect = range.getBoundingClientRect();
   const bar = $('#selbar'); bar.hidden = false;
   const bw = bar.offsetWidth, bh = bar.offsetHeight;
@@ -3253,6 +3683,7 @@ $('#selbar').addEventListener('click', e => {
   if (act === 'sum') { openDrawer('summary'); setChip('#sumScope', 'selection'); runSummary(); }
   if (act === 'tsh') { openDrawer('tashkeel'); setChip('#tshScope', 'selection'); onScopeChange('tsh'); runTashkeel(); }
   if (act === 'quiz') { openDrawer('quiz'); setChip('#quizScope', 'selection'); onScopeChange('quiz'); }
+  if (act === 'hadith') hadFromSelection(S.lastSel.text);
   if (act === 'rawi') { openDrawer('rawi'); $('#rdQ').value = S.lastSel.text.slice(0, 120); rawiDrawer($('#rdQ').value); }
 });
 
