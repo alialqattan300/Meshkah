@@ -3,7 +3,7 @@ Writes /home/claude/meshkah/data/hadith/<book>/vNN.json and index.json."""
 import json, re, collections, hashlib
 from pathlib import Path
 
-H = json.load(open(Path(__file__).parent / 'hadiths.json'))
+H = json.load(open(Path(__file__).parent / 'hadiths.json')) + json.load(open(Path(__file__).parent / 'hadiths2.json'))
 RAWI = json.load(open('/home/claude/meshkah/data/rawi.json'))
 OUT = Path('/home/claude/meshkah/data/hadith')
 BOOKS = {
@@ -11,7 +11,16 @@ BOOKS = {
     'faqih': ('من لا يحضره الفقيه', 'الشيخ الصدوق'),
     'tahdhib': ('تهذيب الأحكام', 'الشيخ الطوسي'),
     'istibsar': ('الاستبصار', 'الشيخ الطوسي'),
+    'wasail': ('وسائل الشيعة', 'الحر العاملي'),
+    'mustadrak': ('مستدرك الوسائل', 'الميرزا النوري'),
+    'bihar': ('بحار الأنوار', 'العلامة المجلسي'),
 }
+# these three are kept as spans of the library pages (field a), not as a second copy of the text
+PAGED = {'wasail': '/data/classics/wasail/v{v:03d}.json', 'mustadrak': '/data/classics/mustadrak/v{v:03d}.json', 'bihar': '/data/bihar/v{v:03d}.json'}
+LIBID = {'bihar': 'bihar-v{v:03d}'}
+# where a hadith is cited in the library, and the commentary on it
+FIQH = {'jawahir': 'جواهر الكلام', 'madarik': 'مدارك الأحكام', 'masalik': 'مسالك الأفهام', 'rawda': 'الروضة البهية'}
+SHARH = {'sharhkafi': 'شرح أصول الكافي للمازندراني'}
 
 DIAC = re.compile(r'[ؐ-ًؚ-ٰٟۖ-ۭـ]')
 
@@ -43,7 +52,8 @@ def split_sanad(t):
     start = end + (lead.end() if lead else 0)
     if len(sanad) > 600:
         return start, []
-    s = re.sub(r'^(?:و?(?:ما\s+)?(?:أخبرني|أخبرنا|حدثني|حدثنا|روى|رواه|وروى|روي|عنه|وعنه|وبهذا الاسناد|وبهذا الإسناد|وبالإسناد|وبإسناده))\b[^،]*?(?=عن\b)', '', sanad)
+    sanad = re.sub(r'^[^،:\n]{2,40}:\s*', lambda m: '' if 'عن' not in m.group(0) else m.group(0), sanad)  # «أمالي الصدوق:»
+    s = re.sub(r'^(?:و?(?:ما\s+)?(?:أخبرني|أخبرنا|حدثني|حدثنا|روى|رواه|وروى|روي|عنه|وعنه|وبهذا الاسناد|وبهذا الإسناد|وبالإسناد|وبإسناده|وباسناده|بإسناده|باسناده))\b[^،]*?(?=عن\b)', '', sanad)
     parts = re.split(r'[،,]?\s*\bو?عن\b\s*|[،,]\s*', s)
     names = []
     for x in parts:
@@ -55,7 +65,10 @@ def split_sanad(t):
         x = x.lstrip('-– ').strip()
         if any(norm(x).startswith(n) for n in NIMAMS):
             break
-        if re.match(r'^(?:و?قال|و?روى|عنه|وعنه)$|^و?قال\s', x):
+        if re.match(r'^و?(?:قال|قالا|يقول)\b', x):
+            break
+        x = re.sub(r'^(?:و?روى|و?رواه|و?حدثني|و?أخبرني|عنه|وعنه)\s+', '', x).strip()
+        if not x or re.match(r'^(?:عنه|وعنه)$', x):
             continue
         if x == 'أبيه' and names and norm(names[-1]) == norm('علي بن إبراهيم'):
             x = 'إبراهيم بن هاشم'
@@ -127,14 +140,14 @@ for h in H:
 inv = collections.defaultdict(list)
 for idx, h in enumerate(H):
     for g in h['sh']:
-        if df[g] <= 40:
+        if df[g] <= 80:
             inv[g].append(idx)
 
 links = collections.defaultdict(dict)
 for a, h in enumerate(H):
     cnt = collections.Counter()
     for g in h['sh']:
-        if df[g] <= 40:
+        if df[g] <= 80:
             for b in inv[g]:
                 if b != a:
                     cnt[b] += 1
@@ -161,9 +174,45 @@ print('links', {k: v // 2 for k, v in stats.items()}, 'with any', sum(1 for d in
 print('narrators linked', sum(1 for h in H for n in h['r'] if n[1]), 'of', sum(len(h['r']) for h in H))
 
 ORDER = {'same': 0, 'part': 1, 'meaning': 2}
+# ---- citations in the fiqh books and the commentary: pages that carry enough of the hadith's distinctive shingles
+CL = Path('/home/claude/meshkah/data/classics')
+want = {g for h in H for g in h['sh'] if df[g] <= 80}
+page_hits = collections.defaultdict(list)  # shingle -> [(book, vol, u, p)]
+pages = []
+for b in list(FIQH) + list(SHARH):
+    for f in sorted(CL.joinpath(b).glob('v*.json')):
+        d = json.load(open(f))
+        for u, t in enumerate(d['pages']):
+            sh = shingles(toks(t))
+            pid = len(pages)
+            pages.append((b, d['vol'], u, d['pno'][u]))
+            for g in sh & want:
+                page_hits[g].append(pid)
+print('library pages', len(pages), 'shingles indexed', len(page_hits))
+for h in H:
+    dist = [g for g in h['sh'] if df[g] <= 80]
+    if len(dist) < 5:
+        h['l'], h['c'] = [], []
+        continue
+    cnt = collections.Counter()
+    for g in dist:
+        for pid in page_hits.get(g, ()):
+            cnt[pid] += 1
+    lib, com = [], []
+    for pid, c in cnt.most_common(80):
+        b, v, u, p = pages[pid]
+        if b in SHARH:
+            if h['b'] == 'kafi' and c >= max(5, 0.55 * len(dist)):
+                com.append([b, v, u, p, c])
+        elif c >= max(5, 0.5 * len(dist)) or c >= 14:
+            lib.append([b, v, u, p, c])
+    h['l'] = sorted(lib, key=lambda x: (list(FIQH).index(x[0]), x[1], x[2]))[:30]
+    h['c'] = sorted(com, key=lambda x: -x[4])[:3]
+print('hadiths cited in fiqh books', sum(1 for h in H if h['l']), 'with commentary', sum(1 for h in H if h['c']))
+
 # where the hadith's page sits in the library copy of the same volume (data/classics), so «افتح في الكتاب» can jump there
 PNO = {}
-for b in BOOKS:
+for b in ('kafi', 'faqih', 'tahdhib', 'istibsar'):
     for f in Path('/home/claude/meshkah/data/classics', b).glob('v*.json'):
         d = json.load(open(f))
         PNO[(b, d['vol'])] = {p: k for k, p in enumerate(d['pno'])}
@@ -171,14 +220,21 @@ for b in BOOKS:
 vols = collections.defaultdict(list)
 for a, h in enumerate(H):
     xs = sorted(links[a].items(), key=lambda kv: (ORDER[kv[1]], list(BOOKS).index(H[kv[0]]['b']), H[kv[0]]['v'], H[kv[0]]['i']))[:40]
-    vols[(h['b'], h['v'])].append({
-        'i': h['i'], 'n': h['n'], 'p': h['p'], 'u': PNO.get((h['b'], h['v']), {}).get(h['p'], -1), 'k': h['k'], 'bab': h['bab'], 't': h['t'], 's': h['s'], 'r': h['r'],
-        'x': [[H[b]['id'], rel, H[b]['p'], H[b]['n']] for b, rel in xs],
-    })
+    e = {'i': h['i'], 'n': h['n'], 'p': h['p'], 'k': h['k'], 'bab': h['bab'], 's': h['s'], 'r': h['r'],
+         'x': [[H[b]['id'], rel, H[b]['p'], H[b]['n']] for b, rel in xs]}
+    if h['b'] in PAGED:
+        e['u'], e['a'] = h['u'], h['a']  # text = the library pages a[0]..a[2], cut at a[1] and a[3]
+    else:
+        e['u'], e['t'] = PNO.get((h['b'], h['v']), {}).get(h['p'], -1), h['t']
+    if h['l']:
+        e['l'] = [x[:4] for x in h['l']]
+    if h['c']:
+        e['c'] = [x[:4] for x in h['c']]
+    vols[(h['b'], h['v'])].append(e)
 if OUT.exists():
     for f in OUT.rglob('*.json'):
         f.unlink()
-idx = {'v': 1, 'source': 'OpenITI (github.com/OpenITI)', 'books': {}}
+idx = {'v': 2, 'source': 'OpenITI (github.com/OpenITI)', 'books': {}, 'lib': FIQH, 'sharh': SHARH}
 for (b, v), hs in vols.items():
     d = OUT / b
     d.mkdir(parents=True, exist_ok=True)
@@ -186,4 +242,7 @@ for (b, v), hs in vols.items():
 for b, (name, by) in BOOKS.items():
     vs = sorted(v for (bb, v) in vols if bb == b)
     idx['books'][b] = {'name': name, 'by': by, 'vols': {str(v): len(vols[(b, v)]) for v in vs}}
+    if b in PAGED:
+        idx['books'][b]['pages'] = PAGED[b]
+    idx['books'][b]['libid'] = LIBID.get(b, 'cls-' + b + '-v{v:03d}')
 json.dump(idx, open(OUT / 'index.json', 'w'), ensure_ascii=False)

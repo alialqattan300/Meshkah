@@ -12,9 +12,12 @@ PAGE = re.compile(r'PageV(\d+)P(\d+)')
 START = {
     'kafi': re.compile(r'^# (\d+)\s*-\s*(.*)$'),
     'faqih': re.compile(r'^# (?:\d\s+)?(\d{1,4})\s*-?\s*(?=\D)(.*)$'),
-    'tahdhib': re.compile(r'^### \$\s*(?:\((\d+)\))?\s*(?:\d+\s*-?)?\s*(.*)$'),
+    'tahdhib': re.compile(r'^### \$\s*(?:\((\d+)\))?\s*\*?\s*(?:\d+\s*-?)?\s*(.*)$'),
     'istibsar': re.compile(r'^### \$\s*(?:\d+\s*-\s*)?(.*)$'),
 }
+
+
+TUSI = re.compile(r'^(?:فالوجه|والوجه|فأما|وأما|فلا ينافي|فلا تنافي|فلا ينافيان|فهذا|فهذه|فهذان|فالمعنى|قال محمد بن الحسن|قال الشيخ|ويدل|والذي يدل|والذي|ولأن|لأن|فما تضمن|والأخبار|والمراد|فيحتمل|ويحتمل|فإنه يحتمل|ولا ينافي|فالخبر|والخبر|فليس|وليس في|وهذا|وهذه|ألا ترى|فيكون|ويكون|يدل على|فإن قيل|قيل له|وإنما|فإنما|على أنه|مع أنه|والوجه فيه|ولو سلم|والذي أعتمده|والذي نقوله|فأول ما)')
 
 
 def lines(book):
@@ -41,6 +44,23 @@ def segment(book):
     lastn = 0
     after_page = False
     src = lines(book)
+    if book in ('tahdhib', 'istibsar'):
+        # «… السواد * (87) * 38 - فأما ما رواه …»: a hadith starting inside a line, and chapter titles run into the text
+        split = []
+        for raw in src:
+            parts = re.split(r'\s(?=\*?\s*\(\d{1,4}\)\s*\*?\s*\d{1,3}\s*-\s)', raw)
+            split.append(parts[0])
+            split += ['### $ ' + x.lstrip('* ') for x in parts[1:]]
+        src = split
+    if book == 'kafi':
+        # a hadith can start mid-line after the end of the previous one: «… وعرج.  3 - أحمد بن إدريس، عن …»
+        LEAD = r'(?:محمد|علي|أحمد|احمد|عدة|الحسين|الحسن|حميد|وبهذا|وبإسناده|وعنه|عنه|سهل|ابن|أبو|أبي|جماعة|وعن|عن|إبراهيم|يونس|سعد|داود|الفضل|القاسم|جعفر|معلى|بعض|غير|عبد|حمدويه|أخبرنا|حدثني|حدثنا|روي|وروي|العدة|محمد|موسى|عيسى|عمر|هارون|أبان)'
+        split = []
+        for raw in src:
+            parts = re.split(r'\s(?=\d{1,3}\s*-\s*' + LEAD + r'\b)', raw)
+            split.append(parts[0])
+            split += ['# ' + x for x in parts[1:]]
+        src = split
     if book == 'faqih':
         # Saduq numbers run through each volume; a number can also start mid-line ("… (1) 418 - وسأل …")
         split = []
@@ -94,8 +114,10 @@ def segment(book):
             continue
         # in Faqih, Tahdhib and Istibsar a new unnumbered paragraph is the author speaking, not the hadith
         # (a "# " line right after a page marker only continues the paragraph cut by the page)
-        if book != 'kafi' and line.startswith('# ') and not PAGE.fullmatch(line[2:].strip()):
-            if not after_page:
+        if book != 'kafi' and line.startswith('# ') and not PAGE.fullmatch(line[2:].strip()) and not after_page:
+            body = line[2:].strip()
+            # Tusi starts his own words with «فالوجه، فأما، ويدل…»; Saduq speaks once the hadith's quotation is closed
+            if (book in ('tahdhib', 'istibsar') and TUSI.match(body)) or (book == 'faqih' and cur['t'].count('"') % 2 == 0):
                 out.append(cur); cur = None
                 continue
         if line.strip() and not PAGE.fullmatch(line.strip().lstrip('# ').strip()):
