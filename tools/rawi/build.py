@@ -4,7 +4,7 @@ narrators' teachers and students, and write rawi.json for Meshkah.
 Everything here is automatic: the page shows the source text beside every
 extracted ruling so the reader can check it.
 """
-import json, re
+import json, re, sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -518,6 +518,11 @@ for d in narrators:
             o = narrators[sid]
             if all(x[1] != d['id'] for x in o['teach']):
                 o['teach'].append([d['name'], d['id']])
+
+# the owner's rule: a narrator whose own name carries «عليه السلام» is «ثقة», with no sect label
+sys.path.insert(0, str(HERE))
+import salam  # noqa: E402
+salam.apply(narrators)
 
 out = {
     'v': 1,
