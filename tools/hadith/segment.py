@@ -10,7 +10,7 @@ from clean import clean_page  # noqa: E402  (OpenITI markup cleaner used for lib
 
 PAGE = re.compile(r'PageV(\d+)P(\d+)')
 START = {
-    'kafi': re.compile(r'^# (\d+)\s*-\s*(.*)$'),
+    'kafi': re.compile(r'^# (\d+)\s*[-ـ–]\s*(.*)$'),
     'faqih': re.compile(r'^# (?:\d\s+)?(\d{1,4})\s*-?\s*(?=\D)(.*)$'),
     'tahdhib': re.compile(r'^### \$\s*(?:\((\d+)\))?\s*\*?\s*(?:\d+\s*-?)?\s*(.*)$'),
     'istibsar': re.compile(r'^### \$\s*(?:\d+\s*-\s*)?(.*)$'),
@@ -57,17 +57,34 @@ def segment(book):
         LEAD = r'(?:محمد|علي|أحمد|احمد|عدة|الحسين|الحسن|حميد|وبهذا|وبإسناده|وعنه|عنه|سهل|ابن|أبو|أبي|جماعة|وعن|عن|إبراهيم|يونس|سعد|داود|الفضل|القاسم|جعفر|معلى|بعض|غير|عبد|حمدويه|أخبرنا|حدثني|حدثنا|روي|وروي|العدة|محمد|موسى|عيسى|عمر|هارون|أبان)'
         split = []
         for raw in src:
-            parts = re.split(r'\s(?=\d{1,3}\s*-\s*' + LEAD + r'\b)', raw)
+            parts = re.split(r'(?:\s|^~~)(?=\d{1,3}\s*[-ـ–]\s*' + LEAD + r'\b)', raw)
             split.append(parts[0])
             split += ['# ' + x for x in parts[1:]]
         src = split
     if book == 'faqih':
-        # Saduq numbers run through each volume; a number can also start mid-line ("… (1) 418 - وسأل …")
-        split = []
-        for raw in src:
-            parts = re.split(r'\s(?=\d{2,4}\s*-\s+(?:و?(?:روى|روي|قال|سأل|سئل|سأله|في|فى|كان|عن|كتب|قيل)))', raw)
-            split.append(parts[0])
-            split += ['# ' + x for x in parts[1:]]
+        # Saduq numbers run through each volume; a number can also start mid-line ("… (1) 418 - وسأل …"),
+        # so split there, but only for the number that comes next
+        joined = []
+        for raw in src:  # a paragraph is one line, so a number at a line end meets its text on the next line
+            if raw.startswith('~~') and joined and 'PageV' not in raw and 'PageV' not in joined[-1]:
+                joined[-1] = joined[-1].rstrip() + ' ' + raw[2:].strip()
+            else:
+                joined.append(raw)
+        split, last = [], 0
+        for raw in joined:
+            m0 = re.match(r'^# (?:\d\s+)?(\d{1,4})\s*-?\s*(?=\D)', raw)
+            if m0 and (last == 0 or 0 < int(m0.group(1)) - last <= 25):
+                last = int(m0.group(1))
+            cuts = []
+            for m in re.finditer(r'\s(\d{1,4})\s*-\s*(?=["“]?\s*[\u0621-\u064a])', raw):
+                n = int(m.group(1))
+                if 0 < n - last <= 3:
+                    cuts.append(m.start()); last = n
+            prev = 0
+            for c in cuts:
+                split.append(raw[prev:c] if prev == 0 else '# ' + raw[prev:c].strip())
+                prev = c
+            split.append(raw if prev == 0 else '# ' + raw[prev:].strip())
         src = split
     for raw in src:
         line = raw.rstrip()

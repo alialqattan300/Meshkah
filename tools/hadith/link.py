@@ -80,8 +80,11 @@ def split_sanad(t):
 
 # ---- narrator lookup: a name in a sanad -> راوي id, only when the match is clear
 by_name = collections.defaultdict(list)
-COMMON1 = set(norm(x) for x in 'محمد علي أحمد احمد الحسن الحسين حسن حسين جعفر عبد إبراهيم ابراهيم موسى يحيى عيسى إسماعيل اسماعيل عمر عثمان سعد سعيد يونس هشام زيد زياد الفضل القاسم العباس حماد محمود يعقوب داود سليمان أبو ابو أبي ابي ابن بشر بكر خالد عمرو'.split())
+COMMON1 = set(norm(x) for x in 'محمد علي أحمد احمد الحسن الحسين حسن حسين جعفر عبد إبراهيم ابراهيم موسى يحيى عيسى إسماعيل اسماعيل عمر عثمان سعد سعيد يونس هشام زيد زياد الفضل القاسم العباس حماد محمود يعقوب داود سليمان أبو ابو أبي ابي ابن بشر بكر خالد عمرو عبيد الفضائل'.split())
 for r in RAWI['n']:
+    # never link a sanad name to an Imam's own entry («علي بن محمد» in a sanad of الكافي is علان, not الإمام الهادي)
+    if re.search(r'عليه السلام|عليهم السلام|عليهما السلام|\(عليه', r['name']) or len(r['name']) < 4:
+        continue
     nn = norm(r['name'])
     by_name[nn].append((len(r['e']), r['id']))
     toks = nn.split()
@@ -97,6 +100,8 @@ for r in RAWI['n']:
             by_name[k].append((len(r['e']) / 2, r['id']))
 for k in by_name:
     by_name[k].sort(reverse=True)
+NAMES = {r['id']: norm(r['name']) for r in RAWI['n']}
+ENTRIES = {r['id']: len(r['e']) for r in RAWI['n']}
 
 
 def rawi_id(name):
@@ -105,10 +110,15 @@ def rawi_id(name):
     c = by_name.get(nn)
     if not c:
         return 0
+    # «صفوان بن يحيى» is often listed twice: a bare entry and the full one («صفوان بن يحيى أبو محمد البجلي…»);
+    # when a fuller name exists, a bare entry with few mentions is the same man, so drop it
+    full = [x for x in c if len(NAMES[x[1]].split()) > len(nn.split())]
+    if full:
+        c = full
     if len(c) == 1:
         return c[0][1]
-    # several people share the name: take the main one only when it is clearly the best known
-    if c[0][0] >= 3 * max(1, c[1][0]) and c[0][0] >= 4:
+    # several people share the name: take the best known only when clearly ahead
+    if c[0][0] >= 1.6 * max(0.5, c[1][0]) and c[0][0] >= 2:
         return c[0][1]
     return 0
 
@@ -158,9 +168,13 @@ for a, h in enumerate(H):
         wa, wb = h['ws'], H[b]['ws']
         inter = len(wa & wb)
         ca, cb = inter / max(1, len(wa)), inter / max(1, len(wb))
-        if min(ca, cb) >= 0.72:
+        # words alone can match two different hadiths on one topic, so «same» and «part» also need shared phrases
+        sa, sb = h['sh'], H[b]['sh']
+        si = len(sa & sb)
+        pa, pb = si / max(1, len(sa)), si / max(1, len(sb))
+        if min(ca, cb) >= 0.72 and min(pa, pb) >= 0.35:
             rel = 'same'
-        elif max(ca, cb) >= 0.8:
+        elif max(ca, cb) >= 0.8 and max(pa, pb) >= 0.55:
             rel = 'part'
         elif max(ca, cb) >= 0.5:
             rel = 'meaning'

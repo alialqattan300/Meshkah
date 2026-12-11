@@ -2046,7 +2046,7 @@ async function hadFromSelection(text) {
   for (const t of tries) {
     const s = ' ' + t.join(' ') + ' ';
     const hit = d.h.find(h => h._n.includes(s));
-    if (hit) { hadOpen(`${bv[0]}-${bv[1]}-${hit.i}`); return; }
+    if (hit) { await hadOpen(`${bv[0]}-${bv[1]}-${hit.i}`); return; }
   }
   toast('ما لقيت هالنص في أحاديث هالجزء. جرّب تحدد سطر من وسط الحديث.', 6000);
 }
