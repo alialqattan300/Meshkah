@@ -20,6 +20,7 @@ exec(head + '\n' + rules + '\n' + verdict, ns)
 sys.path.insert(0, str(HERE))
 import salam  # noqa: E402
 import split  # noqa: E402
+import fixes  # noqa: E402
 
 
 def redo(d):
@@ -33,6 +34,7 @@ def redo(d):
             if x['b'] == book and frag in e['section']:
                 rul.append({'t': lab, 'k': kind, 'b': book, 'c': '', 'w': '', 'sec': 1})
     rul = split.own_rulings(d['name'], rul)
+    rul = fixes.own_rulings(d['name'], rul)
     v, note = ns['verdict_of'](rul)
     seen, uniq = set(), []
     for r in rul:
