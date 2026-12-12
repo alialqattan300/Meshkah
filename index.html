@@ -136,6 +136,7 @@ button { cursor: pointer; }
 .pm-key { font-family: var(--f-read); font-size: 17px; }
 .pm-ok { color: var(--ok); font-size: 13.5px; margin: 0; }
 .pm-bad { color: var(--bad); font-size: 13.5px; margin: 0; }
+.pm-ties { display: grid; gap: 6px; }
 .pm-verse { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .pm-verse h3 { margin: 0; font-size: 14px; color: var(--muted); font-weight: 600; }
 .pm-half { display: flex; flex-direction: column; gap: 6px; }
@@ -2991,7 +2992,9 @@ function renderPoem(j) {
   const f = top.f, exact = top.edits === 0;
   // أوزان ثانية تطابق بنفس الدقة (مثل البسيط والزهيري)، والأوزان القريبة
   const same = top.edits ? [] : scan.slice(1).filter(r => r.edits === 0 && Math.abs(r.total - top.total) < 4).slice(0, 3);
-  const near = scan.slice(1).filter(r => !same.includes(r)).slice(0, 3);
+  // أوزان شعبية تركب كلها بدون فرق: ما نختار واحد منها على كيفنا، نعرضها كلها والمستخدم يختار
+  const ties = f.kind === 'شعبي' && exact && !$('#poemMeter').value ? scan.filter(r => r.edits === 0 && r.f.kind === 'شعبي').slice(0, 8) : [];
+  const near = scan.slice(1).filter(r => !same.includes(r) && !ties.includes(r)).slice(0, 3);
   const folk = f.kind === 'شعبي' ? FOLK_METERS.find(m => m.n === f.name) : null;
   const key = f.kind === 'فصيح' ? meterKey(f.name) : '';
   const allFeet = top.plan.flatMap(p => p.parts.flatMap(pt => feetOf(pt, p.f)));
@@ -3001,14 +3004,16 @@ function renderPoem(j) {
     el('span', { class: 'meta', text: `تفعيلاته: ${f.taf}` }),
     key && el('span', { class: 'pm-key', text: `مفتاحه: ${METERS[key][0]}` }),
     folk && folk.d && el('span', { class: 'meta', text: folk.d }),
-    same.length && el('span', { class: 'meta', text: `يطابق كذلك: ${same.map(r => r.f.name).join('، ')}` }),
-    f.kind === 'شعبي' && exact && !$('#poemMeter').value && scan.slice(1).some(r => r.edits === 0 && r.f.kind === 'شعبي') && el('p', { class: 'pm-bad', text: 'أكثر من وزن شعبي يركب على هالكلام بدون فرق، والحروف بروحها ما تحسم بينهم (اللحن هو اللي يحسم). إذا تعرف وزنه اختره من قائمة «الوزن» فوق ويتقطّع عليه.' }),
+    same.length > 0 && !ties.length && el('span', { class: 'meta', text: `يطابق كذلك: ${same.map(r => r.f.name).join('، ')}` }),
+    ties.length > 1 && el('div', { class: 'pm-ties' },
+      el('p', { class: 'pm-bad', text: `هالكلام يركب بدون فرق على ${num(ties.length)} أوزان شعبية، والحروف بروحها ما تحسم بينهم (اللحن هو اللي يحسم). التقطيع تحت على أولها، اختر وزنك:` }),
+      el('div', { class: 'chips' }, ties.map(r => el('button', { type: 'button', text: r.f.name, onclick: () => { $('#poemMeter').value = r.f.name + '|شعبي'; $('#poemMeter').dispatchEvent(new Event('change')); } })))),
     j.rhyme && el('span', { class: 'meta', text: `القافية: ${j.rhyme}` }),
     j.note && el('span', { class: 'meta', text: j.note }),
     el('p', { class: exact ? 'pm-ok' : 'pm-bad', text: exact
       ? `الوزن محسوب من الرموز: كل التفعيلات (${num(allFeet.length)}) طابقت صيغها حرف حرف.`
       : $('#poemMeter').value ? `ما ركب على هالوزن بالضبط. فيه` : `ما طابق أي وزن بالضبط. هذا أقرب وزن، وفيه ${num(top.edits)} ${top.edits === 1 ? 'رمز' : 'رموز'} مختلفة بـ ${num(bad)} من ${num(allFeet.length)} تفعيلات (معلّمة بالأحمر). غالباً حرف انمد أو انقصر بالنطق، راجعها.` }),
-    near.length && el('span', { class: 'meta', text: `أوزان قريبة: ${near.map(r => `${r.f.name} (${r.edits ? `فرق ${num(r.edits)}` : 'مطابق'})`).join('، ')}` })));
+    near.length > 0 && el('span', { class: 'meta', text: `أوزان قريبة: ${near.map(r => `${r.f.name} (${r.edits ? `فرق ${num(r.edits)}` : 'مطابق'})`).join('، ')}` })));
   // المستخدم يقدر يصحح النطق بنفسه، والوزن ينعاد حسابه فوراً بدون Claude
   const ed = el('textarea', { class: 'pm-edit', dir: 'rtl', 'aria-label': 'الكتابة العروضية' });
   ed.value = top.plan.map(p => (p.chosen || []).join(' * ')).join('\n');
@@ -4408,8 +4413,23 @@ function showSync() {
 boot();
 </script>
 <script>
+// إذا الموقع تحدّث والصفحة مفتوحة من قبل (خاصة التطبيق المثبّت)، نعرض زر يحمّل النسخة الجديدة
+let pageTag = null;
+const siteTag = () => fetch('/', { method: 'HEAD', cache: 'no-store' }).then(r => r.headers.get('etag') || r.headers.get('last-modified')).catch(() => null);
+siteTag().then(t => { pageTag = t; });
+async function checkNewVersion() {
+  const t = await siteTag();
+  if (!t || !pageTag || t === pageTag || $('#newVersion')) return;
+  document.body.append(el('button', { id: 'newVersion', class: 'btn primary', type: 'button', text: 'فيه نسخة جديدة من الموقع، اضغط للتحديث',
+    style: 'position:fixed;inset-inline:16px;bottom:16px;z-index:50', onclick: () => location.reload() }));
+}
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
+      // التطبيق المثبّت يبقى مفتوح أيام: كل ما رجع له المستخدم يشيك على نسخة جديدة
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { reg.update().catch(() => {}); checkNewVersion(); } });
+    }).catch(() => {});
+  });
 }
 </script>
 </body>
