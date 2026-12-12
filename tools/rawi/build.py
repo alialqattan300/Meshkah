@@ -287,22 +287,22 @@ def norm_map(s):
 
 # Only the part of an entry that speaks about its own man counts. An entry goes on to the chains to his books
 # («أخبرنا…»), to stories (الكشي), or to other men («ولنا محمد بن قيس…، ضعيف»); a ruling there is about someone else.
-HEAD_END = re.compile(r'(?<![ء-ي])(?:اخبرنا|اخبرني|حدثنا|حدثني|انبانا|رواه|روي عنه|ولنا|واما|وهناك|وفي طبقته|وغيره|روي الكشي|قال الكشي|روي ابن|وقال ابن|اقول)(?![ء-ي])')
+HEAD_END = re.compile(r'(?<![ء-ي])(?:اخبرنا|اخبرني|حدثنا|حدثني|انبانا|(?<!ما )رواه|روي عنه|ولنا|واما|وهناك|وفي طبقته|وغيره|روي الكشي|قال الكشي|روي ابن|وقال ابن|اقول)(?![ء-ي])')
 HEAD_LEN = {'najashi': 600, 'tusi_fihrist': 450, 'tusi_rijal': 300, 'ghadairi': 500, 'khulasa': 700, 'ibndawud': 500, 'naqd': 500,
             'taraif': 350, 'idah': 400, 'maalim': 300, 'muntajab': 400, 'amal': 500, 'tatmim': 500, 'takmila': 600, 'darajat': 600}
 # rijal statements inside الكشي's narrations: «قال أبو عمرو…», «قال نصر بن الصباح…», «قال محمد بن مسعود…»
 KASHSHI_SAY = re.compile(r'قال (?:ابو عمرو|الكشي|نصر بن الصباح|نصر|محمد بن مسعود|ابو النضر|العياشي|حمدويه|علي بن الحسن|ابن فضال|ابو جعفر الكشي)')
 # a «ضعيف» that is about a chain, a hadith or what he narrates, not the man
-NOT_MAN = re.compile(r'(?:طريق|بطريق|سند|بسند|السند|الطريق|الخبر|خبر|طريقه|طريقه الي)\s+(?:\S+\s+)?$')
+NOT_MAN = re.compile(r'(?<![ء-ي])(?:طريق|بطريق|سند|بسند|السند|الطريق|الخبر|خبر|طريقه|طريقه الي)\s+(?:\S+\s+)?$')
 NOT_MAN_AFTER = re.compile(r'^\s*(?:السند|الطريق|الاسناد)')
 # a man «ضعّفه القميون، وهو ثقة»: the weakening is reported, and answered
 REPORTED = re.compile(r'(?:ضعفه|ضعفوه|يضعفه|ويضعفه|طعن عليه|غمز عليه|غمزه)\s+(?:القميون|اصحابنا|بعض|جماعه|قوم|ابن الوليد|ابن الغضايري|الصدوق|القميين)|ضعفوه\s+وهو\s+(?:عندي\s+)?ثقه')
 # a ruling about his father, brother or son: «ضعيف. وأبوه ثقة»
-KIN_PRE = re.compile(r'(?:ابوه|وابوه|اخوه|واخوه|ابنه|وابنه|ولده|وولده|جده|وجده|عمه|وعمه|اخيه|ابيه)\s+(?:\S+\s+)?$')
+KIN_PRE = re.compile(r'(?<![ء-ي])(?<!عن )(?:ابوه|وابوه|اخوه|واخوه|ابنه|وابنه|ولده|وولده|جده|وجده|عمه|وعمه|اخيه|ابيه)\s+(?:\S+\s+)?$')
 # what others said, quoted: «وقد قيل فيه تخليط»
-SAID_PRE = re.compile(r'(?:قيل فيه|قيل انه|وقيل|قيل|يقال|ويقال|يضعفه|ويضعفه|ضعفه قوم|قال بعض|زعم|زعموا)\s+(?:\S+\s+){0,2}$')
+SAID_PRE = re.compile(r'(?<![ء-ي])(?:قيل فيه|قيل انه|وقيل|قيل|يقال(?! له)|ويقال(?! له)|يضعفه|ويضعفه|ضعفه قوم|قال بعض|زعم|زعموا)\s+(?:\S+\s+){0,2}$')
 # «وما ورد فيه من الذم فقد بينا ضعفه»: the weakness of the reports against him
-DEFENCE_PRE = re.compile(r'(?:بينا|بينت|فقد|الذم|ذمه|في ذمه|طعن|الطعن|القدح)\s+(?:\S+\s+){0,2}$')
+DEFENCE_PRE = re.compile(r'(?<![ء-ي])(?:بينا|بينت|فقد|الذم|ذمه|في ذمه|طعن|الطعن|القدح)\s+(?:\S+\s+){0,2}$')
 
 
 def scope(e, nt):
@@ -328,10 +328,15 @@ def rulings_for(e):
         sc = scope(e, nt)
         if sc:
             spans = [sc]
+            if e['book'] in ('khulasa', 'ibndawud'):
+                # العلامة and ابن داود quote the rijal men of الكشي about the man: «قال الكشي: قال محمد بن مسعود: … فقال: ثقة»
+                spans += [(m.start(), min(len(nt), m.end() + 140)) for m in KASHSHI_SAY.finditer(nt, sc[1])]
     if not spans:
         return []
     found, seen, masked = [], set(), []
-    reported = bool(REPORTED.search(nt[:spans[0][1]])) if e['book'] != 'kashshi' else False
+    # reported only when the book answers it about him («ضعّفه القميون، وهو ثقة»); a bare «ضعّفه أصحابنا» is النجاشي's own way of weakening a man
+    rep = REPORTED.search(nt, 0, spans[0][1]) if e['book'] != 'kashshi' else None
+    reported = bool(rep and re.search(r'(?<![ء-ي])ثقه(?![ء-ي])', nt[rep.start():spans[0][1]]))
     for rx, lab, kind in TERM_RX:
         if lab in seen:
             continue
@@ -344,7 +349,7 @@ def rulings_for(e):
                 post = nt[mm.end():mm.end() + 12]
                 if kind == 'jarh' and (NOT_MAN.search(pre) or NOT_MAN_AFTER.match(post)):
                     continue
-                if lab == 'ثقة' and re.search(r'(?:عن|من|الي|علي)\s+$', pre):  # «روى عن ثقة»
+                if lab == 'ثقة' and re.search(r'(?<![ء-ي])(?:عن|من|الي|علي)\s+$', pre) and not re.search(r'(?<![ء-ي])و?كان\s+علي\s+$', pre):  # «روى عن ثقة»
                     continue
                 if KIN_PRE.search(pre):
                     continue
@@ -513,6 +518,17 @@ def tidy_name(s):
 
 BOOK_ORDER = list(BOOK_INFO)
 
+
+def sect_counts(r):
+    """a sect label (واقفي، زيدي…) goes on the narrator only from the books' own word about him. الكشي's stories and the
+    commentaries (الوحيد، الكرباسي، الداماد…) mention other men's sects while they argue, so they never set it;
+    جامع الرواة and التحرير count only when the label opens his entry («أحمد بن الحرث الأنماطي واقفي»)"""
+    if r['b'] == 'kashshi':
+        return False
+    if r['b'] in NO_VERDICT:
+        return r['b'] in ('jami', 'tahrir') and not r['c'].startswith('…')
+    return True
+
 # The books do not weigh the same. The verdict follows the oldest authorities first (النجاشي، الطوسي);
 # العلامة، ابن داود and ابن الغضائري come next, and the later books only when the earlier ones say nothing.
 # الكشي's narrations and the commentaries argue over the others, so they never decide it.
@@ -631,6 +647,11 @@ for base, ks in by_chain.items():
         if (bare or bk <= COMMENT) and not (books_of(m0) & books_of(k)):
             groups[m0].extend(groups.pop(k)); dname.pop(k); merged += 1
 print('merged duplicates', merged)
+# two men of one name that the grouping put together (علي بن حسان الواسطي / الهاشمي): see split.py
+import sys  # noqa: E402
+sys.path.insert(0, str(HERE))
+import split  # noqa: E402
+split.split_groups(groups, dname, nname)
 
 narrators = []
 for key, es in groups.items():
@@ -649,13 +670,14 @@ for key, es in groups.items():
                 rul.append({'t': lab, 'k': kind, 'b': book, 'c': '', 'w': '', 'sec': 1})
         t, s, im = links_for(x)
         teach += t; stud += s; imams += im
+    rul = split.own_rulings(key, rul)
     verdict, note = verdict_of(rul)
     seen_r, uniq = set(), []
     for r in rul:
         if (r['t'], r['b']) not in seen_r:
             seen_r.add((r['t'], r['b'])); uniq.append(r)
     rul = uniq
-    madh = sorted({r['t'] for r in rul if r['k'] == 'madhhab' and r['b'] != 'kashshi'})
+    madh = sorted({r['t'] for r in rul if r['k'] == 'madhhab' and sect_counts(r)})
     dedup = lambda xs: list(dict.fromkeys(xs))
     narrators.append({
         'name': name,
@@ -710,6 +732,12 @@ for d in narrators:
             o = narrators[sid]
             if all(x[1] != d['id'] for x in o['teach']):
                 o['teach'].append([d['name'], d['id']])
+
+# the owner's rule: a narrator whose own name carries «عليه السلام» is «ثقة», with no sect label
+import sys  # noqa: E402
+sys.path.insert(0, str(HERE))
+import salam  # noqa: E402
+salam.apply(narrators)
 
 out = {
     'v': 1,
