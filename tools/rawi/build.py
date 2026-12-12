@@ -651,6 +651,7 @@ print('merged duplicates', merged)
 import sys  # noqa: E402
 sys.path.insert(0, str(HERE))
 import split  # noqa: E402
+import fixes  # noqa: E402
 split.split_groups(groups, dname, nname)
 
 narrators = []
@@ -671,6 +672,7 @@ for key, es in groups.items():
         t, s, im = links_for(x)
         teach += t; stud += s; imams += im
     rul = split.own_rulings(key, rul)
+    rul = fixes.own_rulings(name, rul)  # rulings checked by hand: see fixes.py
     verdict, note = verdict_of(rul)
     seen_r, uniq = set(), []
     for r in rul:
