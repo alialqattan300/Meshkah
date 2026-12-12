@@ -647,6 +647,11 @@ for base, ks in by_chain.items():
         if (bare or bk <= COMMENT) and not (books_of(m0) & books_of(k)):
             groups[m0].extend(groups.pop(k)); dname.pop(k); merged += 1
 print('merged duplicates', merged)
+# two men of one name that the grouping put together (علي بن حسان الواسطي / الهاشمي): see split.py
+import sys  # noqa: E402
+sys.path.insert(0, str(HERE))
+import split  # noqa: E402
+split.split_groups(groups, dname, nname)
 
 narrators = []
 for key, es in groups.items():
@@ -665,6 +670,7 @@ for key, es in groups.items():
                 rul.append({'t': lab, 'k': kind, 'b': book, 'c': '', 'w': '', 'sec': 1})
         t, s, im = links_for(x)
         teach += t; stud += s; imams += im
+    rul = split.own_rulings(key, rul)
     verdict, note = verdict_of(rul)
     seen_r, uniq = set(), []
     for r in rul:

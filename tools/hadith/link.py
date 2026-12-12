@@ -194,7 +194,8 @@ def rid(name):
 ALIAS = {norm(k): rid(v) for k, v in ALIAS.items()}
 IDS = {r['id'] for r in RAWI['n']}
 SPECIAL = {k: rid(v) for k, v in {'ibn_isa': 'أحمد بن محمد بن عيسى الأشعري القمي', 'naysaburi': 'محمد بن إسماعيل النيسابوري',
-                                   'bazi': 'محمد بن إسماعيل بن بزيع أبو جعفر', 'ibrahim': 'إبراهيم بن هاشم أبو إسحاق القمي'}.items()}
+                                   'bazi': 'محمد بن إسماعيل بن بزيع أبو جعفر', 'ibrahim': 'إبراهيم بن هاشم أبو إسحاق القمي',
+                                   'hashimi': 'علي بن حسان بن كثير الهاشمي', 'wasiti': 'علي بن حسان الواسطي أبو الحسين القصير'}.items()}
 
 
 def alias(names, j):
@@ -209,6 +210,9 @@ def alias(names, j):
         return SPECIAL['naysaburi'] if nxt.startswith(norm('الفضل بن شاذان')) else (SPECIAL['bazi'] if prv and prv != norm('محمد بن يعقوب') else 0)
     if nn == norm('أبيه') and prv == norm('علي بن إبراهيم'):
         return SPECIAL['ibrahim']
+    if nn == norm('علي بن حسان'):
+        # the one who narrates from his uncle عبد الرحمن بن كثير is الهاشمي (ضعيف); the others are الواسطي (ثقة)
+        return SPECIAL['hashimi'] if re.match(r'(?:عمه )?عبد الرحما?ن (?:بن|ابن) كثير|عمه', nxt) else SPECIAL['wasiti']
     v = ALIAS.get(nn, 0)
     return v if v in IDS else 0
 
