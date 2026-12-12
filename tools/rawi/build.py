@@ -699,6 +699,12 @@ for key, es in groups.items():
 narrators.sort(key=lambda d: norm(d['name']))
 for i, d in enumerate(narrators):
     d['id'] = i
+# ---------- 4c. pages that hold two men of one name: see homonyms.py ----------
+# each man gets his own page; the new pages go at the end of the list, so no id moves
+import homonyms  # noqa: E402
+for page, new in homonyms.split_pages(narrators):
+    for d in {id(x): x for x in [page] + new}.values():
+        homonyms.assemble(d, globals())
 index = defaultdict(set)
 for d in narrators:
     nn = norm(d['name'])
@@ -748,7 +754,7 @@ out = {
     'n': narrators,
 }
 for d in narrators:
-    d.pop('key')
+    d.pop('key', None)
 (HERE / 'rawi.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 from collections import Counter
 print('narrators', len(narrators), 'entries', sum(len(d['e']) for d in narrators))
