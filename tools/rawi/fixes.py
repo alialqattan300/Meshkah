@@ -110,6 +110,8 @@ DROP = {
     'علي بن أبي حمزة الثمالي': [('khulasa', 'ضعيف جداً', 'البطائني')],  # «وليس هو … البطائني، لان ابن أبي حمزة البطائني ضعيف جدا»
     # «قل ما روى عن ضعيف»: praise, not weakening
     'علي بن الحسن بن علي': [(None, 'ضعيف', 'عن ضعيف')],
+    # «مجهول» in نقد الرجال and إكليل المنهج is عوف بن عبد الله, his source, or a quote; النجاشي's two entries are one man
+    'سعيد بن جناح الأزدي مولاهم': [('naqd', 'مجهول', None), ('iklil', 'مجهول', None)],
 }
 
 # rulings the rules missed
@@ -123,6 +125,21 @@ ADD = {
     'سليمان بن عمر': [{'t': 'كذّاب', 'k': 'jarh', 'b': 'ghadairi', 'w': 'كذاب النخع',
                        'c': '…كان أبو داوود النخعي يلقبه المحدثون: " كذاب النخع ".'}],
 }
+
+
+# verdicts decided by the owner for disputed narrators (13 Dec 2026), after reading every entry on the page.
+# The rulings stay on the page as the books give them; only the verdict and its note change.
+VERDICT = {
+    # ابن داود: «[جش] ثقة»، ونص النجاشي ما فيه توثيق. الوحيد: روايته في الكافي ورواية جماعة لكتابه إيماء للاعتماد عليه
+    'عيسى بن عبد الله الهاشمي': ('ممدوح', 'وثّقه ابن داود ونسبه للنجاشي، ونص النجاشي بلا توثيق'),
+    # النجاشي: هو وأبوه وجده وكلاء الناحية، والعلامة في القسم الأول؛ ابن الغضائري: «حديثه يعرف وينكر»
+    'محمد بن علي بن إبراهيم الهمذاني أبو جعفر': ('مختلف فيه', 'وكيل الناحية عند النجاشي والعلامة، وضعّفه ابن الغضائري'),
+}
+
+
+def own_verdict(name, verdict, note):
+    """the verdict and note of one page, with the owner's decision for that page"""
+    return VERDICT.get(name, (verdict, note))
 
 
 def own_rulings(name, rul):
@@ -145,4 +162,4 @@ def own_rulings(name, rul):
 
 
 def names():
-    return set(SECT_DROP) | set(DROP) | set(ADD)
+    return set(SECT_DROP) | set(DROP) | set(ADD) | set(VERDICT)

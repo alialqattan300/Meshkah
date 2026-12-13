@@ -35,7 +35,7 @@ def redo(d):
                 rul.append({'t': lab, 'k': kind, 'b': book, 'c': '', 'w': '', 'sec': 1})
     rul = split.own_rulings(d['name'], rul)
     rul = fixes.own_rulings(d['name'], rul)
-    v, note = ns['verdict_of'](rul)
+    v, note = fixes.own_verdict(d['name'], *ns['verdict_of'](rul))
     seen, uniq = set(), []
     for r in rul:
         if (r['t'], r['b']) not in seen:
