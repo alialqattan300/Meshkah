@@ -230,7 +230,7 @@ def assemble(d, ns):
         t, s_, im = ns['links_for'](e)
         teach += t; stud += s_; imams += im
     rul = fixes.own_rulings(d['name'], split.own_rulings(d['name'], rul))
-    d['v'], d['vn'] = ns['verdict_of'](rul)
+    d['v'], d['vn'] = fixes.own_verdict(d['name'], *ns['verdict_of'](rul))
     seen, uniq = set(), []
     for r in rul:
         if (r['t'], r['b']) not in seen:

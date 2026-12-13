@@ -673,7 +673,7 @@ for key, es in groups.items():
         teach += t; stud += s; imams += im
     rul = split.own_rulings(key, rul)
     rul = fixes.own_rulings(name, rul)  # rulings checked by hand: see fixes.py
-    verdict, note = verdict_of(rul)
+    verdict, note = fixes.own_verdict(name, *verdict_of(rul))
     seen_r, uniq = set(), []
     for r in rul:
         if (r['t'], r['b']) not in seen_r:
