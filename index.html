@@ -4448,16 +4448,16 @@ const clampR = (v, a, z) => Math.min(z, Math.max(a, Math.round(v * 10) / 10));
 function saveSize() { try { localStorage.setItem('meshkah.size', JSON.stringify({ fs: S.fs, zoom: S.zoom })); } catch { /* ignore */ } }
 try { const z = JSON.parse(localStorage.getItem('meshkah.size') || 'null'); if (z) { S.fs = clampR(+z.fs || 1, FS_MIN, FS_MAX); S.zoom = clampR(+z.zoom || 1, PDF_MIN, PDF_MAX); } } catch { /* ignore */ }
 document.documentElement.style.setProperty('--fs', S.fs);
-function setSize(v) {
+function setSize(v, textOnly) {
   const c = S.cur;
-  if (c && c.R.kind === 'pdf') {
+  if (c && c.R.kind === 'pdf' && !textOnly) {
     v = clampR(v, PDF_MIN, PDF_MAX); if (v === S.zoom) return;
     S.zoom = v; c.R.setFont();
   } else {
     v = clampR(v, FS_MIN, FS_MAX); if (v === S.fs) return;
     const pos = c && c.R.current();
     S.fs = v; document.documentElement.style.setProperty('--fs', S.fs);
-    if (c) { c.R.setFont(); requestAnimationFrame(() => c.R.scrollTo(pos.u, pos.f)); }
+    if (c && c.R.kind !== 'pdf') { c.R.setFont(); requestAnimationFrame(() => c.R.scrollTo(pos.u, pos.f)); }
   }
   saveSize();
 }
@@ -4495,7 +4495,7 @@ function pinchSize(box, content, current, apply) {
   box.addEventListener('touchcancel', end);
 }
 pinchSize($('#scroller'), () => $('#scroller').firstElementChild, () => S.cur && S.cur.R.kind === 'pdf' ? S.zoom : S.fs, setSize);
-pinchSize($('#hadView'), () => $('#hadText'), () => S.fs, v => setSize(v));
+pinchSize($('#hadView'), () => $('#hadText'), () => S.fs, v => setSize(v, true));
 window.addEventListener('pagehide', () => savePos(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePos(true); });
 

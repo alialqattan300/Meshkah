@@ -154,11 +154,14 @@ def main():
     print(len(hs), 'thaqalayn hadiths indexed', flush=True)
     idx = json.load(open(os.path.join(ROOT, 'data', 'hadith', 'index.json'), encoding='utf-8'))
     stats = {}
-    for book in only:
+    for arg in only:
+        book, _, rng = arg.partition(':')   # «bihar:13-40» does those volumes only
+        lo_v, _, hi_v = rng.partition('-')
         meta = idx['books'][book]
         d = os.path.join(ROOT, 'data', 'hadith', book)
         total = done = 0
         for v in meta['vols']:
+            if rng and not int(lo_v) <= int(v) <= int(hi_v or lo_v): continue
             f = f'v{int(v):02d}.json'
             if not os.path.exists(os.path.join(d, f)): continue
             vol = json.load(open(os.path.join(d, f), encoding='utf-8'))
@@ -179,7 +182,9 @@ def main():
                     if len(js) < 150:   # a formula found in hundreds of reports tells nothing
                         for j in js: votes[j] += 1
                 if not votes: continue
-                j = votes.most_common(1)[0][0]
+                j, best = votes.most_common(1)[0]
+                # a real report of the same hadith shares most of its letter runs: skip the rest before lining up
+                if best < 0.2 * max(1, (len(mine) - N) // 5): continue
                 # one report there can be two here or the other way round: take the neighbours too
                 lo, hi = max(0, j - 1), min(len(their), j + 2)
                 s = ''.join(their[k][0] for k in range(lo, hi))
