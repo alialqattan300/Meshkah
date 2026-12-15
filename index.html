@@ -2039,13 +2039,13 @@ HAD.tvs = new Map(); HAD.plain = false;
 function hadTvLoad(b, v) {
   const key = b + '-' + v;
   if (!HAD.tvs.has(key)) HAD.tvs.set(key, fetch(`/data/hadith/${b}/tv/v${String(v).padStart(2, '0')}.json`)
-    .then(r => r.ok ? r.json() : { h: {} }).then(d => d.h || {}).catch(() => { HAD.tvs.delete(key); return {}; }));
+    .then(r => r.ok ? r.json() : { h: {} }).then(d => ({ h: d.h || {}, ai: new Set((d.ai || []).map(String)) })).catch(() => { HAD.tvs.delete(key); return { h: {}, ai: new Set() }; }));
   return HAD.tvs.get(key);
 }
 async function hadVoc(k, h) {
-  const tv = (await hadTvLoad(k.b, k.v))[h.i];
+  const got = await hadTvLoad(k.b, k.v), tv = got.h[h.i];
   if (!tv || tv.replace(HARAKAT, '') !== h.t.replace(HARAKAT, '')) return null;
-  return { t: tv, s: vocSplit(tv, h.s) };
+  return { t: tv, s: vocSplit(tv, h.s), ai: got.ai.has(String(h.i)) };
 }
 // where the sanad ends in a vocalized text: after the same number of characters other than harakat
 function vocSplit(tv, s) {
@@ -2117,7 +2117,7 @@ function hadRender() {
   const shown = voc && !HAD.plain ? voc : h;
   const text = el('div', { class: 'hv-text', id: 'hadText' }, shown.s ? el('span', { class: 'sanad', text: shown.t.slice(0, shown.s) }) : null, shown.t.slice(shown.s));
   const st = el('div', { class: 'status', id: 'hadStatus', role: 'status' });
-  if (voc && !HAD.plain) { st.className = 'status'; st.textContent = 'التشكيل من النسخة المشكولة في موقع ثقلين (thaqalayn.net)، ومنقول على نص الكتاب هني حرف حرف.'; }
+  if (voc && !HAD.plain) { st.className = 'status'; st.textContent = voc.ai ? 'تشكيل آلي بالذكاء الاصطناعي (ما له نسخة مشكولة)، فراجعه قبل ما تعتمد عليه.' : 'التشكيل من النسخة المشكولة في موقع ثقلين (thaqalayn.net)، ومنقول على نص الكتاب هني حرف حرف.'; }
   const libId = hadLibId(k.b, k.v);
   const acts = el('div', { class: 'hv-acts' },
     voc ? el('button', { class: 'btn small', text: HAD.plain ? 'بالتشكيل' : 'بدون تشكيل', onclick: () => { HAD.plain = !HAD.plain; hadRender(); } })
