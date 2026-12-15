@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="/icons/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;600&family=Reem+Kufi:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Reem+Kufi:wght@500;600&display=swap">
 <style>
 /* Layout: a quiet shelf of books, then a full-height reading room with a tool drawer on the inline-end side (bottom sheet on phones) */
 :root {
@@ -181,11 +181,12 @@ button { cursor: pointer; }
 .rtools .btn { min-height: 34px; padding: 0 10px; font-size: 13.5px; }
 .rtools .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .rbody { flex: 1; min-height: 0; display: flex; position: relative; }
-#scroller { flex: 1; min-width: 0; overflow: auto; position: relative; overscroll-behavior: contain; }
+#scroller { flex: 1; min-width: 0; overflow: auto; position: relative; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--paper); z-index: 5; color: var(--muted); }
 .idx { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 2px 10px; z-index: 3; }
 
-.pdf { padding: 16px 0 60vh; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pdf { padding: 16px 12px 60vh; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; width: max-content; min-width: 100%; box-sizing: border-box; }
+.pdf .page { margin-inline: auto; }
 .page { position: relative; background: #fff; box-shadow: var(--page-shadow); flex: none; direction: ltr; }
 .page canvas { display: block; }
 .page .hl-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: multiply; }
@@ -206,6 +207,10 @@ button { cursor: pointer; }
 .chap .ttl { text-align: center; font-size: 1.1em; margin: 1.2em 0 .6em; }
 .chap .pgno { font-size: .8em; color: var(--muted); font-family: var(--f-ui); font-weight: 400; text-align: center; }
 .chap p.fn { font-size: .82em; color: var(--muted); line-height: 1.8; margin: 0 0 .3em; }
+/* footnote markers «(1)» in the text: small and raised, a tap goes to the حاشية at the bottom of the page */
+.fnm { font-size: .62em; vertical-align: super; line-height: 0; color: var(--accent); cursor: pointer; font-family: var(--f-ui); padding: 0 1px; }
+.fnm .fb { display: none; }
+.chap p.fn.flash { background: var(--accent-soft); border-radius: 6px; }
 .chap hr { border: 0; border-top: 1px solid var(--line); width: 30%; margin: 1em 0 .6em auto; }
 .chap { padding-bottom: 2.5em; margin-bottom: 2.5em; border-bottom: 1px solid var(--line); }
 .chap :is(h1, h2, h3) { font-family: var(--f-display); font-weight: 600; line-height: 1.5; text-wrap: balance; color: var(--accent); }
@@ -369,7 +374,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .rawi-note { font-size: 12.5px; color: var(--muted); margin: 0; }
 
 /* ---------- hadith page ---------- */
-.hview { position: fixed; inset: 0; z-index: 60; background: var(--paper); overflow-y: auto; overscroll-behavior: contain; }
+.hview { position: fixed; inset: 0; z-index: 60; background: var(--paper); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .hv-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px var(--gut-r) 10px var(--gut-l); background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .hv-top .hv-nav { display: flex; gap: 6px; }
 .hv-body { max-width: 860px; margin: 0 auto; padding: 18px var(--gut-r) 60px var(--gut-l); }
@@ -379,7 +384,8 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .hv-cite { color: var(--muted); font-size: 14px; }
 .hv-card { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--page-shadow); }
 .hv-text { font-family: var(--f-read); font-size: calc(21px * var(--fs, 1)); line-height: 2.2; padding: 18px 20px 6px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.hv-text .sanad { color: var(--muted); font-size: .86em; }
+/* the isnad in bold so it stands apart from the matn */
+.hv-text .sanad, .chap b.snd { font-weight: 700; }
 .hv-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 14px; border-top: 1px dashed var(--line); margin-top: 6px; }
 .hv-acts .status { flex-basis: 100%; }
 .hv-tabs { margin-top: 22px; display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
@@ -2026,6 +2032,28 @@ async function hadVol(b, v) {
   }).catch(e => { HAD.vols.delete(key); throw e; }));
   return HAD.vols.get(key);
 }
+// the vocalized text: data/hadith/<book>/tv/vNN.json, the harakat of thaqalayn.net put on our own letters
+// by tools/hadith/tashkeel.py. Used only when, harakat aside, it is exactly our text.
+const HARAKAT = /[\u064B-\u0652\u0670]/g;
+HAD.tvs = new Map(); HAD.plain = false;
+function hadTvLoad(b, v) {
+  const key = b + '-' + v;
+  if (!HAD.tvs.has(key)) HAD.tvs.set(key, fetch(`/data/hadith/${b}/tv/v${String(v).padStart(2, '0')}.json`)
+    .then(r => r.ok ? r.json() : { h: {} }).then(d => d.h || {}).catch(() => { HAD.tvs.delete(key); return {}; }));
+  return HAD.tvs.get(key);
+}
+async function hadVoc(k, h) {
+  const tv = (await hadTvLoad(k.b, k.v))[h.i];
+  if (!tv || tv.replace(HARAKAT, '') !== h.t.replace(HARAKAT, '')) return null;
+  return { t: tv, s: vocSplit(tv, h.s) };
+}
+// where the sanad ends in a vocalized text: after the same number of characters other than harakat
+function vocSplit(tv, s) {
+  let i = 0, n = 0;
+  while (i < tv.length && n < s) { if (!/[\u064B-\u0652\u0670]/.test(tv[i])) n++; i++; }
+  while (i < tv.length && /[\u064B-\u0652\u0670]/.test(tv[i])) i++;
+  return i;
+}
 function hadSplitId(id) { const m = HAD_RX.exec(id || ''); return m ? { b: m[1], v: +m[2], i: +m[3] } : null; }
 function hadLibId(b, v) { const t = HAD.idx && HAD.idx.books[b] ? HAD.idx.books[b].libid : 'cls-' + b + '-v{v:03d}'; return t.replace('{v:03d}', String(v).padStart(3, '0')); }
 async function hadGet(id) { const k = hadSplitId(id); if (!k) return null; const d = await hadVol(k.b, k.v); const h = d.byI.get(k.i); return h ? { k, h, d } : null; }
@@ -2065,6 +2093,7 @@ async function hadOpen(id, push = true) {
   const got = await hadGet(id).catch(() => null);
   if (!got) { toast('ما لقيت هالحديث.'); return; }
   if (push) { try { history.pushState({ hadith: id }, '', '#hadith-' + id); HAD.pushed = true; } catch { /* ignore */ } }
+  got.voc = await hadVoc(got.k, got.h).catch(() => null);
   HAD.cur = got;
   v.hidden = false; document.body.style.overflow = 'hidden';
   hadRender();
@@ -2079,17 +2108,20 @@ function hadClose(fromHistory) {
   }
 }
 function hadRender() {
-  const { k, h, d } = HAD.cur, body = $('#hadBody');
+  const { k, h, d, voc } = HAD.cur, body = $('#hadBody');
   body.textContent = '';
   const pos = d.h.indexOf(h);
   $('#hadPrev').hidden = $('#hadNext').hidden = false;
   $('#hadPrev').disabled = pos <= 0; $('#hadNext').disabled = pos >= d.h.length - 1;
   const crumb = el('div', { class: 'hv-crumb' }, el('b', { text: hadName(k.b) }), ` · الجزء ${num(k.v)}`, h.k ? ` · ${h.k}` : null, h.bab ? ` · ${h.bab}` : null);
-  const text = el('div', { class: 'hv-text', id: 'hadText' }, h.s ? el('span', { class: 'sanad', text: h.t.slice(0, h.s) }) : null, h.t.slice(h.s));
+  const shown = voc && !HAD.plain ? voc : h;
+  const text = el('div', { class: 'hv-text', id: 'hadText' }, shown.s ? el('span', { class: 'sanad', text: shown.t.slice(0, shown.s) }) : null, shown.t.slice(shown.s));
   const st = el('div', { class: 'status', id: 'hadStatus', role: 'status' });
+  if (voc && !HAD.plain) { st.className = 'status'; st.textContent = 'التشكيل من النسخة المشكولة في موقع ثقلين (thaqalayn.net)، ومنقول على نص الكتاب هني حرف حرف.'; }
   const libId = hadLibId(k.b, k.v);
   const acts = el('div', { class: 'hv-acts' },
-    el('button', { class: 'btn small', text: 'شكّل', onclick: hadTashkeel }),
+    voc ? el('button', { class: 'btn small', text: HAD.plain ? 'بالتشكيل' : 'بدون تشكيل', onclick: () => { HAD.plain = !HAD.plain; hadRender(); } })
+      : el('button', { class: 'btn small', text: 'شكّل', onclick: hadTashkeel }),
     el('button', { class: 'btn small', text: 'انسخ الحديث', onclick: () => { copyText($('#hadText').textContent + '\n' + hadCite(k.b, k.v, h.p, h.n)); toast('انسخ الحديث مع مصدره.'); } }),
     el('button', { class: 'btn small', text: 'انسخ الرابط', onclick: () => { copyText(location.origin + location.pathname + '#hadith-' + hadId(k, h)); toast('انسخ رابط صفحة الحديث.'); } }),
     S.books && S.books.has(libId) && h.u >= 0 ? el('button', { class: 'btn small', text: 'افتح في الكتاب', onclick: () => hadOpenInBook(libId, h.u) }) : null,
@@ -2347,7 +2379,10 @@ ${h.t}
     const out = res.text.trim();
     // the model must not change the words: compare without diacritics
     const same = norm(out) === norm(h.t);
-    box.textContent = out;
+    box.textContent = '';
+    // the AI kept every character: the sanad can be told apart the same way
+    if (same && h.s && out.replace(HARAKAT, '') === h.t.replace(HARAKAT, '')) { const i = vocSplit(out, h.s); box.append(el('span', { class: 'sanad', text: out.slice(0, i) }), out.slice(i)); }
+    else box.textContent = out;
     st.className = same ? 'status' : 'status err';
     st.textContent = same ? 'تم التشكيل. التشكيل آلي، فراجعه.' : 'تم التشكيل، بس فيه كلمات تغيّرت عن الأصل، فقارنه بالنص قبل ما تعتمد عليه.';
   } catch (e) { box.textContent = ''; box.append(h.s ? el('span', { class: 'sanad', text: h.t.slice(0, h.s) }) : '', h.t.slice(h.s)); st.className = 'status err'; st.textContent = errText(e); }
@@ -3318,12 +3353,66 @@ function unwrap(root, sel) {
   root.normalize();
 }
 
+/* footnote markers: «(1)» in the text becomes a small raised number. Its brackets stay in the text (hidden),
+   so search, copy and the offsets of highlights do not change. A tap goes to the حاشية of that number at the
+   bottom of the page; the OpenITI books carry the numbers but not the notes themselves. */
+const FN_ONE = /\(([0-9٠-٩]{1,3})\)/, FN_ALL = /\(([0-9٠-٩]{1,3})\)/g;
+const fnKey = d => String(d).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+function markFootnotes(sec, u) {
+  for (const p of sec.querySelectorAll('p.fn')) {
+    const m = /^\s*\(?([0-9٠-٩]{1,3})\)?/.exec(p.textContent);
+    if (m && !sec.querySelector(`#fn-${u}-${fnKey(m[1])}`)) p.id = `fn-${u}-${fnKey(m[1])}`;
+  }
+  const walker = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT,
+    { acceptNode: n => n.parentElement.closest('.fn, .pgno, .ttl, .fnm') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const list = []; let n;
+  while ((n = walker.nextNode())) if (FN_ONE.test(n.data)) list.push(n);
+  for (const node of list) {
+    const frag = document.createDocumentFragment(); let last = 0;
+    for (const m of node.data.matchAll(FN_ALL)) {
+      if (m.index > last) frag.append(node.data.slice(last, m.index));
+      frag.append(el('span', { class: 'fnm', 'data-n': fnKey(m[1]), title: 'حاشية ' + m[1] }, el('span', { class: 'fb', text: '(' }), m[1], el('span', { class: 'fb', text: ')' })));
+      last = m.index + m[0].length;
+    }
+    if (last < node.data.length) frag.append(node.data.slice(last));
+    node.replaceWith(frag);
+  }
+}
+// the isnad of every hadith on the pages of الكافي، الفقيه، التهذيب، الاستبصار، الوسائل، المستدرك والبحار, in bold
+async function boldSanads(b, secs, texts) {
+  const bv = hadBookOf(b); if (!bv) return;
+  let d;
+  try { await hadIndex(); d = await hadVol(bv[0], bv[1]); } catch { return; }
+  const byU = new Map();
+  for (const h of d.h) if (h.s > 0 && h.u >= 0) { if (!byU.has(h.u)) byU.set(h.u, []); byU.get(h.u).push(h); }
+  for (const [u, hs] of byU) {
+    const sec = secs[u]; if (!sec || !sec.isConnected) continue;
+    // the page with every run of spaces as one space, and where each of its letters was
+    const T = texts[u] || ''; let c = '', at = [];
+    for (let i = 0; i < T.length; i++) { if (/\s/.test(T[i])) { if (c && c[c.length - 1] !== ' ') { c += ' '; at.push(i); } } else { c += T[i]; at.push(i); } }
+    let from = 0;
+    for (const h of hs) {
+      const want = h.t.slice(0, h.s).replace(/\s+/g, ' ').trim(); if (want.length < 8) continue;
+      const k = c.indexOf(want, from); if (k < 0) continue;
+      from = k + want.length;
+      wrapOffsets(sec, at[k], at[k + want.length - 1] + 1, () => el('b', { class: 'snd' }));
+    }
+  }
+}
 function ChapterReader(book, scroller, b) {
   const flow = el('div', { class: 'flow' }); scroller.append(flow);
   const secs = book.chapters.map((c, i) => {
     const s = el('section', { class: 'chap', 'data-u': i });
     if (c.node) s.append(c.node); else s.innerHTML = c.html;
+    markFootnotes(s, i);
     flow.append(s); return s;
+  });
+  flow.addEventListener('click', e => {
+    const m = e.target.closest('.fnm'); if (!m || !getSelection().isCollapsed) return;
+    const sec = m.closest('.chap'), f = sec && document.getElementById(`fn-${sec.dataset.u}-${m.dataset.n}`);
+    if (!f) { toast('نص هالحاشية مو موجود في نسخة هالكتاب، الموجود رقمها بس.'); return; }
+    scroller.scrollTop = Math.max(0, f.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 3);
+    f.classList.add('flash'); setTimeout(() => f.classList.remove('flash'), 1800);
   });
   const texts = secs.map(s => s.textContent);
   const lens = texts.map(t => t.length);
@@ -3368,6 +3457,7 @@ function ChapterReader(book, scroller, b) {
   };
   R.setFont();
   R.drawHighlights();
+  setTimeout(() => boldSanads(b, secs, texts).catch(e => console.warn(e)), 400);
   flow.addEventListener('click', e => {
     const m = e.target.closest('mark.hl');
     if (m && getSelection().isCollapsed) openDrawer('notes', m.dataset.id);
@@ -3439,6 +3529,9 @@ async function PdfReader(file, scroller, b) {
     const pos = R.current();
     gen++; for (const k of [...rendered.keys()]) clear(k);
     layout(); R.scrollTo(pos.u, pos.f);
+    // wider than the screen: start in the middle; RTL scrollLeft runs from 0 (right edge) to negative
+    const extra = scroller.scrollWidth - scroller.clientWidth;
+    scroller.scrollLeft = extra > 0 ? -extra / 2 : 0;
     pages.forEach(p => { io.unobserve(p); io.observe(p); });
   }
   const textOf = items => pdfPageText(items);
@@ -4348,14 +4441,61 @@ $('#bmForm').addEventListener('submit', e => { e.preventDefault(); addBookmark($
 $('#backBtn').addEventListener('click', () => { closeReader(); showView('lib'); });
 $('#scroller').addEventListener('scroll', debounce(updatePos, 200), { passive: true });
 $('#scroller').addEventListener('scroll', debounce(() => savePos(false), 1500), { passive: true });
+/* text size: the + − buttons and a two-finger pinch. The text grows and wraps again, so no word goes off
+   the screen (the browser's own pinch zoom used to magnify the page past its edges). Saved for next time. */
+const FS_MIN = 0.8, FS_MAX = 2.6, PDF_MIN = 0.5, PDF_MAX = 3;
+const clampR = (v, a, z) => Math.min(z, Math.max(a, Math.round(v * 10) / 10));
+function saveSize() { try { localStorage.setItem('meshkah.size', JSON.stringify({ fs: S.fs, zoom: S.zoom })); } catch { /* ignore */ } }
+try { const z = JSON.parse(localStorage.getItem('meshkah.size') || 'null'); if (z) { S.fs = clampR(+z.fs || 1, FS_MIN, FS_MAX); S.zoom = clampR(+z.zoom || 1, PDF_MIN, PDF_MAX); } } catch { /* ignore */ }
+document.documentElement.style.setProperty('--fs', S.fs);
+function setSize(v) {
+  const c = S.cur;
+  if (c && c.R.kind === 'pdf') {
+    v = clampR(v, PDF_MIN, PDF_MAX); if (v === S.zoom) return;
+    S.zoom = v; c.R.setFont();
+  } else {
+    v = clampR(v, FS_MIN, FS_MAX); if (v === S.fs) return;
+    const pos = c && c.R.current();
+    S.fs = v; document.documentElement.style.setProperty('--fs', S.fs);
+    if (c) { c.R.setFont(); requestAnimationFrame(() => c.R.scrollTo(pos.u, pos.f)); }
+  }
+  saveSize();
+}
 function zoom(d) {
   const c = S.cur; if (!c) return;
-  const pos = c.R.current();
-  if (c.R.kind === 'pdf') { S.zoom = Math.round((S.zoom + d * 0.2) * 10) / 10; c.R.setFont(); }
-  else { S.fs = Math.min(1.8, Math.max(0.8, Math.round((S.fs + d * 0.1) * 10) / 10)); c.R.setFont(); requestAnimationFrame(() => c.R.scrollTo(pos.u, pos.f)); }
+  if (c.R.kind === 'pdf') setSize(S.zoom + d * 0.2); else setSize(S.fs + d * 0.1);
 }
 $('#zoomIn').addEventListener('click', () => zoom(1));
 $('#zoomOut').addEventListener('click', () => zoom(-1));
+// pinch: the content is scaled while the fingers move, then the real size is set once when they lift
+function pinchSize(box, content, current, apply) {
+  let d0 = 0, base = 1, ratio = 1, tgt = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return;
+    d0 = dist(e.touches); base = current(); ratio = 1; tgt = content();
+    if (tgt) {
+      const r = tgt.getBoundingClientRect();
+      tgt.style.transformOrigin = `${(e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left}px ${(e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top}px`;
+    }
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!d0 || e.touches.length !== 2) return;
+    e.preventDefault();
+    ratio = Math.min(3, Math.max(0.4, dist(e.touches) / d0));
+    if (tgt) tgt.style.transform = `scale(${ratio})`;
+  }, { passive: false });
+  const end = () => {
+    if (!d0) return;
+    d0 = 0;
+    if (tgt) { tgt.style.transform = ''; tgt.style.transformOrigin = ''; }
+    if (Math.abs(ratio - 1) > 0.04) apply(base * ratio);
+  };
+  box.addEventListener('touchend', e => { if (e.touches.length < 2) end(); });
+  box.addEventListener('touchcancel', end);
+}
+pinchSize($('#scroller'), () => $('#scroller').firstElementChild, () => S.cur && S.cur.R.kind === 'pdf' ? S.zoom : S.fs, setSize);
+pinchSize($('#hadView'), () => $('#hadText'), () => S.fs, v => setSize(v));
 window.addEventListener('pagehide', () => savePos(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePos(true); });
 
