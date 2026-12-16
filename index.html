@@ -307,6 +307,17 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .auth form { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
 .auth input { width: 100%; }
 .auth .row .btn { flex: 1; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--accent-soft); border-radius: 12px; }
+.auth-tabs button { border: 0; background: none; border-radius: 9px; min-height: 40px; font-weight: 600; color: var(--accent); }
+.auth-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(20 40 35 / .15); }
+.auth form h2 { margin: 0; font-size: 19px; }
+.auth .steps { margin: 0; padding-inline-start: 20px; color: var(--muted); font-size: 13.5px; line-height: 1.9; }
+.auth .switch { text-align: center; font-size: 13.5px; color: var(--muted); }
+.auth .switch button { border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; padding: 0 2px; }
+.auth .sent { display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 14px; padding: 18px; line-height: 1.8; }
+.auth .sent h2 { margin: 0; font-size: 19px; color: var(--accent); }
+.auth .sent b { direction: ltr; unicode-bidi: isolate; }
+.auth .status.err { color: var(--bad); }
 .who { font-size: 13px; color: var(--muted); }
 
 /* ---------- «راوي»: narrator profiles from the rijal books ---------- */
@@ -449,18 +460,40 @@ details.item summary { cursor: pointer; font-weight: 500; }
     <div class="auth">
       <h1>مشكاة</h1>
       <p class="hint">مكتبة قراءة مشتركة. سجّل دخول عشان تنحفظ ملاحظاتك ومكانك في كل كتاب.</p>
-      <form id="authForm">
+      <div class="auth-tabs" role="tablist" aria-label="الدخول أو حساب جديد">
+        <button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="authForm">عندي حساب</button>
+        <button type="button" role="tab" id="tabUp" aria-selected="false" aria-controls="authForm">حساب جديد</button>
+      </div>
+      <form id="authForm" data-mode="in" novalidate>
+        <h2 id="authTitle">دخول</h2>
+        <ol class="steps" id="upSteps" hidden>
+          <li>اكتب إيميلك واختر كلمة سر.</li>
+          <li>بتوصلك رسالة تأكيد على الإيميل، افتحها واضغط الرابط اللي فيها.</li>
+          <li>ارجع هني وادخل بنفس الإيميل وكلمة السر.</li>
+        </ol>
         <label class="lbl" for="authEmail">الإيميل</label>
-        <input type="email" id="authEmail" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" required>
-        <label class="lbl" for="authPass">كلمة السر</label>
+        <input type="email" id="authEmail" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" placeholder="name@example.com" required>
+        <label class="lbl" for="authPass" id="passLbl">كلمة السر</label>
         <input type="password" id="authPass" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" minlength="6" required>
-        <label class="check"><input type="checkbox" id="showPass"> <span>اعرض كلمة السر</span></label>
-        <div class="row">
-          <button class="btn primary" id="signInBtn" type="submit">دخول</button>
-          <button class="btn" id="signUpBtn" type="button">حساب جديد</button>
+        <div id="pass2Box" hidden>
+          <label class="lbl" for="authPass2">اكتب كلمة السر مرة ثانية</label>
+          <input type="password" id="authPass2" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" minlength="6">
         </div>
-        <p class="status" id="authStatus" role="status"></p>
+        <label class="check"><input type="checkbox" id="showPass"> <span>اعرض كلمة السر</span></label>
+        <button class="btn primary" id="authGo" type="submit">دخول</button>
+        <p class="status" id="authStatus" role="status" aria-live="polite"></p>
+        <p class="switch" id="authSwitch">ما عندك حساب؟ <button type="button" id="toUp">سوّ حساب جديد</button></p>
       </form>
+      <div class="sent" id="authSent" hidden role="status">
+        <h2>باقي خطوة وحدة</h2>
+        <p>أرسلنا رسالة تأكيد إلى <b id="sentTo"></b>. افتحها واضغط الرابط اللي فيها، وبعدين ارجع هني وادخل.</p>
+        <p class="hint">ما لقيتها؟ شوف مجلد البريد غير المرغوب (Spam)، أو أعد الإرسال.</p>
+        <div class="row">
+          <button class="btn primary" id="sentLogin" type="button">أكدت إيميلي، خلني أدخل</button>
+          <button class="btn" id="sentResend" type="button">أعد إرسال الرسالة</button>
+        </div>
+        <p class="status" id="sentStatus" role="status"></p>
+      </div>
     </div>
   </section>
   <section id="libView" hidden aria-label="مكتبتك">
@@ -4596,20 +4629,68 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#guide
 
 /* ================= boot ================= */
 const AUTH_ERR = m => /invalid login/i.test(m) ? 'الإيميل أو كلمة السر غلط. تأكد إنه نفس الإيميل اللي سجلت فيه.' : /already registered|already been registered/i.test(m) ? 'هالإيميل عنده حساب. اضغط «دخول».' : /password/i.test(m) ? 'كلمة السر لازم تكون ٦ حروف أو أكثر.' : /email/i.test(m) && /confirm/i.test(m) ? 'لازم تأكد إيميلك أول. شوف بريدك.' : /security purposes|after \d+ seconds/i.test(m) ? 'انتظر ' + ((m.match(/(\d+) seconds/) || [])[1] ? m.match(/(\d+) seconds/)[1] + ' ثانية' : 'دقيقة') + ' وجرّب مرة ثانية.' : /rate|too many/i.test(m) ? 'محاولات وايد. انتظر شوي وجرّب.' : 'صار خطأ: ' + m;
-async function authSubmit(kind) {
+function authMode(m, keepStatus) {
+  const up = m === 'up', f = $('#authForm');
+  f.dataset.mode = m;
+  $('#tabIn').setAttribute('aria-selected', String(!up)); $('#tabUp').setAttribute('aria-selected', String(up));
+  $('#authTitle').textContent = up ? 'حساب جديد' : 'دخول';
+  $('#upSteps').hidden = !up; $('#pass2Box').hidden = !up;
+  $('#passLbl').textContent = up ? 'اختر كلمة سر (٦ حروف أو أكثر)' : 'كلمة السر';
+  $('#authPass').autocomplete = up ? 'new-password' : 'current-password';
+  $('#authGo').textContent = up ? 'سوّ الحساب' : 'دخول';
+  $('#authSwitch').innerHTML = '';
+  $('#authSwitch').append(up ? 'عندك حساب؟ ' : 'ما عندك حساب؟ ', el('button', { type: 'button', text: up ? 'ادخل' : 'سوّ حساب جديد', onclick: () => authMode(up ? 'in' : 'up') }));
+  f.hidden = false; $('#authSent').hidden = true;
+  if (!keepStatus) { $('#authStatus').className = 'status'; $('#authStatus').textContent = ''; }
+}
+function authSentShow(email) {
+  $('#sentTo').textContent = email;
+  $('#sentStatus').textContent = '';
+  $('#authForm').hidden = true; $('#authSent').hidden = false;
+}
+async function authSubmit() {
+  const kind = $('#authForm').dataset.mode;
   const email = $('#authEmail').value.trim().toLowerCase(), password = $('#authPass').value;
   const st = $('#authStatus'); st.className = 'status';
-  if (!email || password.length < 6) { st.className = 'status err'; st.textContent = 'اكتب الإيميل وكلمة سر من ٦ حروف أو أكثر.'; return; }
+  const bad = t => { st.className = 'status err'; st.textContent = t; };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('اكتب إيميلك صح، مثل name@example.com');
+  if (password.length < 6) return bad('كلمة السر لازم تكون ٦ حروف أو أكثر.');
+  if (kind === 'up' && password !== $('#authPass2').value) return bad('كلمتين السر مو نفس الشي. اكتبهم مرة ثانية.');
   st.textContent = kind === 'up' ? 'يسوي الحساب…' : 'يدخل…';
-  const { data, error } = kind === 'up' ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }) : await sb.auth.signInWithPassword({ email, password });
-  if (error) { st.className = 'status err'; st.textContent = AUTH_ERR(error.message || ''); return; }
-  if (!data.session) { st.textContent = 'انرسل لك إيميل تأكيد. افتحه، وبعدين ارجع اضغط «دخول».'; return; }
+  $('#authGo').disabled = true;
+  const { data, error } = kind === 'up'
+    ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
+    : await sb.auth.signInWithPassword({ email, password });
+  $('#authGo').disabled = false;
+  if (error) {
+    const m = error.message || '';
+    if (kind === 'up' && /already registered|already been registered/i.test(m)) { authMode('in', true); return bad('هالإيميل عنده حساب من قبل. اكتب كلمة السر واضغط «دخول».'); }
+    if (kind === 'in' && /confirm/i.test(m)) { authSentShow(email); $('#sentStatus').textContent = 'حسابك موجود بس الإيميل للحين ما تأكد.'; return; }
+    return bad(AUTH_ERR(m));
+  }
+  // Supabase answers a sign-up for an email that already has an account with no error and no identities
+  if (kind === 'up' && data.user && Array.isArray(data.user.identities) && !data.user.identities.length) {
+    authMode('in', true); return bad('هالإيميل عنده حساب من قبل. اكتب كلمة السر واضغط «دخول».');
+  }
+  if (!data.session) { st.textContent = ''; authSentShow(email); return; }
   st.textContent = '';
   startApp(data.session.user);
 }
-$('#authForm').addEventListener('submit', e => { e.preventDefault(); authSubmit('in'); });
-$('#signUpBtn').addEventListener('click', () => authSubmit('up'));
-$('#showPass').addEventListener('change', e => { $('#authPass').type = e.target.checked ? 'text' : 'password'; });
+$('#authForm').addEventListener('submit', e => { e.preventDefault(); authSubmit(); });
+$('#tabIn').addEventListener('click', () => authMode('in'));
+$('#tabUp').addEventListener('click', () => authMode('up'));
+$('#toUp').addEventListener('click', () => authMode('up'));
+$('#sentLogin').addEventListener('click', () => { authMode('in'); $('#authPass').focus(); });
+$('#sentResend').addEventListener('click', async e => {
+  const b = e.currentTarget, st = $('#sentStatus');
+  b.disabled = true; st.className = 'status'; st.textContent = 'يرسل…';
+  const { error } = await sb.auth.resend({ type: 'signup', email: $('#sentTo').textContent, options: { emailRedirectTo: location.origin + location.pathname } });
+  b.disabled = false;
+  if (error) { st.className = 'status err'; st.textContent = AUTH_ERR(error.message || ''); }
+  else st.textContent = 'انرسلت رسالة جديدة. شوف إيميلك.';
+});
+$('#showPass').addEventListener('change', e => { const t = e.target.checked ? 'text' : 'password'; $('#authPass').type = t; $('#authPass2').type = t; });
+if (/^#signup$/.test(location.hash)) authMode('up');
 $('#signOutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 let started = false;
 async function startApp(user) {
