@@ -1360,7 +1360,8 @@ async function isZip(blob) { const h = new Uint8Array(await blob.slice(0, 2).arr
 
 /* ================= sections (categories) ================= */
 // Kept in one JSON file in the book bucket ({bookId: section}), so no database change is needed.
-const CATS = ['القرآن الكريم', 'فقه', 'روايات', 'رجال', 'سيرة', 'لغة عربية', 'شعر'];
+// in alphabetical order, the same way as the books (a leading «ال» is not counted)
+const CATS = ['القرآن الكريم', 'فقه', 'روايات', 'رجال', 'سيرة', 'لغة عربية', 'شعر'].sort((a, b) => AR_COLL.compare(sortKey(a), sortKey(b)));
 const CAT_PATH = '_meta/categories.json';
 S.cats = {};
 let catSel = 'all';
