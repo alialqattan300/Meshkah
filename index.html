@@ -2689,11 +2689,11 @@ async function bksRun(off) {
   BKS.busy = true; BKS.err = ''; bksShow();
   try {
     const books = BKS.cat ? [...S.books.values()].filter(b => catOf(b) === BKS.cat).map(b => b.id) : null;
-    const { data, error } = await sb.rpc('midad_pages_search', { phrases: cur.phrases, books, lim: 20, off });
+    const { data, error } = await sb.rpc('midad_pages_find', { phrases: cur.phrases, books, lim: 20, off });
     if (error) throw error;
     if (seq !== BKS.seq) return;
     BKS.rows = BKS.rows.concat(data); BKS.key = cur.q;
-    if (data.length) { BKS.total = Number(data[0].total); BKS.nb = Number(data[0].nb); }
+    if (data.length) { BKS.total = Number(data[0].total); BKS.nb = Number(data[0].nb); BKS.part = !!data[0].part; }
   } catch (e) { if (seq === BKS.seq) BKS.err = errText(e); }
   finally { if (seq === BKS.seq) { BKS.busy = false; bksShow(); } }
 }
@@ -2701,7 +2701,7 @@ function bksShow() {
   const st = $('#hsStatus'), out = $('#hsRes'); if (!st || !out || HTP.tab !== 'books' || HSR.mode !== 'topic') return;
   out.textContent = '';
   st.className = BKS.err ? 'status err' : 'status';
-  st.textContent = BKS.err || (BKS.busy && !BKS.rows.length ? 'يدوّر في باقي الكتب…' : BKS.total ? `لقيت ${BKS.total >= 6000 ? 'أكثر من ' : ''}${num(BKS.total)} صفحة في ${num(BKS.nb)} كتاب، والأقرب للموضوع أول.` : 'ما لقيت الموضوع في هالكتب.');
+  st.textContent = BKS.err || (BKS.busy && !BKS.rows.length ? 'يدوّر في باقي الكتب…' : BKS.total ? `لقيت ${BKS.part ? 'أكثر من ' : ''}${num(BKS.total)} صفحة في ${num(BKS.nb)} كتاب، والأقرب للموضوع أول.${BKS.part ? ' الموضوع واسع، فهذا جزء من النتايج. اختر قسم عشان تطلع لك باقي صفحاته.' : ''}` : 'ما لقيت الموضوع في هالكتب.');
   out.append(el('div', { class: 'chips' }, ['', ...CATS].map(c => el('button', { type: 'button', text: c || 'كل الأقسام', 'aria-pressed': String(BKS.cat === c), onclick: () => { BKS.cat = c; bksRun(0); } }))));
   const rx = HTP.cur.rx;
   for (const r of BKS.rows) {
