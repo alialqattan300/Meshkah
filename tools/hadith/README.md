@@ -30,6 +30,6 @@
 ملفات ثقلين تنحط في `src/thaqalayn/` (كل `V2/ThaqalaynData/<رقم>.json` من github.com/MohammedArab1/ThaqalaynAPI)، وبعدين `python3 tashkeel.py` (أو أسماء كتب معينة: `python3 tashkeel.py kafi faqih`).
 
 ## البحث بالموضوع
-`python3 tools/hadith/chapters.py` يبني `data/hadith/chapters.json` (عناوين الأبواب ومدى أحاديث كل باب)، و`data/hadith/topics.json` مواضيع جاهزة مكتوبة باليد، وأي موضوع ثاني ياخذ ألفاظه من Claude ويحفظها على الجهاز.
+`python3 tools/hadith/chapters.py` يبني `data/hadith/chapters.json` (عناوين الأبواب ومدى أحاديث كل باب)، و`data/hadith/topics.json` مواضيع جاهزة مكتوبة باليد، وأي موضوع ثاني ياخذ ألفاظه من Claude ويحفظها على الجهاز. و`data/hadith/homographs.json` الكلمات اللي رسمها واحد ومعانيها مختلفة (الصَّديق والصِّدّيق): لكل معنى ألفاظه، والكلمة المفردة ما تنبحث لحالها.
 الصفحة تطابق الموضوع مع عناوين الأبواب، وبعدين دالة Supabase `midad_hadith_topic(spans, phrases, books, lim, off)` ترجّع أحاديث هالأبواب أول شي، وبعدها الأحاديث اللي ذكرت الموضوع في أبواب ثانية.
 «باقي الكتب» تبحث في الجدول `midad_pages` (صف لكل صفحة من كل كتاب نصي غير كتب الحديث السبعة) بالدالة `midad_pages_find(phrases, books, lim, off)`. أي كتاب نصي جديد يرفعه صاحب المكتبة تنضاف صفحاته للجدول بروحها.
