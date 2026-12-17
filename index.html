@@ -436,6 +436,8 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .hs-bab { display: block; color: var(--accent); font-size: 13.5px; margin-top: 2px; }
 .hs-part { font-size: 16px; margin: 18px 0 8px; }
 .hs-terms { margin: 8px 0; }
+.hs-tabs { margin: 10px 0; } .hs-tabs button { padding: 8px 16px; font-size: 15px; }
+.hs-res > .chips { margin-bottom: 12px; }
 .hs-terms summary { cursor: pointer; color: var(--muted); font-size: 14px; min-height: 32px; }
 .hs-res mark { background: var(--hl-1); color: inherit; border-radius: 3px; }
 @media (max-width: 600px) { .hv-text { font-size: calc(19px * var(--fs, 1)); padding: 14px 14px 4px; } .hv-h { font-size: 22px; } }
@@ -2503,7 +2505,7 @@ async function hadSearchOpen(push = true) {
       hadSearchOpen(false); if (HSR.q) { HSR.rows = []; hadSearchRun(0); }
     } })));
   body.append(el('h2', { class: 'hv-h', id: 'hadH', text: 'البحث في الأحاديث' }),
-    el('p', { class: 'hint', text: HSR.mode === 'topic' ? 'اكتب موضوع وتطلع لك رواياته من الكتب الأربعة والوسائل والمستدرك والبحار: أول شي روايات الأبواب اللي في الموضوع، وبعدها الروايات اللي ذكرته في أبواب ثانية.' : 'ابحث بعبارة من متن الحديث في الكتب الأربعة والوسائل والمستدرك والبحار. التشكيل والهمزات ما تفرق.' }),
+    el('p', { class: 'hint', text: HSR.mode === 'topic' ? 'اكتب موضوع وتطلع لك رواياته من الكتب الأربعة والوسائل والمستدرك والبحار: أول شي روايات الأبواب اللي في الموضوع، وبعدها الروايات اللي ذكرته في أبواب ثانية. وفي «باقي الكتب» تلقاه في كل كتب المكتبة النصية.' : 'ابحث بعبارة من متن الحديث في الكتب الأربعة والوسائل والمستدرك والبحار. التشكيل والهمزات ما تفرق.' }),
     form, el('div', { class: 'hs-opts' }, modeChips, bookChips),
     el('div', { class: 'status', id: 'hsStatus', role: 'status' }), el('div', { class: 'hs-terms', id: 'hsTerms' }), el('div', { class: 'hs-res', id: 'hsRes' }));
   hadSearchShow();
@@ -2544,7 +2546,7 @@ function hadSearchShow() {
 /* ---- البحث بالموضوع: the chapters (أبواب) whose titles are about the topic, plus the hadiths whose text
    mentions it in other chapters. The wordings of a topic come from data/hadith/topics.json, or from Claude
    for any other topic; without Claude the topic's own words are used. */
-var HTP = { rows: null, topics: null, made: new Map(), cur: null, seq: 0, inCh: 0 };
+var HTP = { rows: null, topics: null, made: new Map(), cur: null, seq: 0, inCh: 0, tab: 'hadith' };
 async function hadTopicData() {
   if (HTP.rows) return;
   const get = async f => { const r = await fetch('/data/hadith/' + f); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
@@ -2626,6 +2628,8 @@ async function hadTopicRun(off) {
       if (seq !== HTP.seq) return;
       const clean = p => p.split(/\s+/).map(w => [norm(w), w.endsWith('*')]).filter(([w]) => w.length > 1).map(([w, any]) => w + (any ? '*' : '')).join(' ');
       HTP.cur = { q, x, chapters: hadChapters(x.t).slice(0, 800), phrases: [...new Set([q, ...x.p].map(clean).filter(Boolean))].slice(0, 40) };
+      const cur = HTP.cur; cur.rx = new RegExp(' (?:' + cur.phrases.map(p => p.split(' ').map(w => '[وفبلك]?' + (w.endsWith('*') ? w.slice(0, -1) + '\\S*' : w)).join(' ')).join('|') + ') ');
+      if (HTP.tab === 'books') bksRun(0);
     }
     const { chapters, phrases } = HTP.cur;
     const { data, error } = await sb.rpc('midad_hadith_topic', { spans: chapters.map(c => [c.b, c.v, c.i0, c.i1]), phrases, books: HSR.books, lim: 30, off });
@@ -2648,6 +2652,9 @@ function hadTopicShow(st, out) {
     return;
   }
   if (!cur || cur.q !== HSR.q) return;
+  terms.append(el('div', { class: 'chips hs-tabs', role: 'tablist' }, [['hadith', `الأحاديث (${num(HSR.total)})`], ['books', 'باقي الكتب']].map(([t, label]) =>
+    el('button', { type: 'button', role: 'tab', text: label, 'aria-selected': String(HTP.tab === t), 'aria-pressed': String(HTP.tab === t), onclick: () => { HTP.tab = t; hadSearchShow(); if (t === 'books' && BKS.key !== cur.q) bksRun(0); } }))));
+  if (HTP.tab === 'books') return bksShow();
   st.className = 'status';
   const other = HSR.total - HTP.inCh;
   st.textContent = HSR.total ? `لقيت ${num(HSR.total)} رواية${HTP.inCh && other ? `: ${num(HTP.inCh)} من أبواب في الموضوع، و${num(other)} ذكرته في أبواب ثانية` : ''}. الرواية الوحدة ممكن تتكرر في أكثر من كتاب.` : 'ما لقيت روايات في هالموضوع. جرّب كلمة ثانية قريبة منه.';
@@ -2658,7 +2665,7 @@ function hadTopicShow(st, out) {
   const marks = cur.phrases.flatMap(p => p.split(' ')).filter(w => w.length > 2 && !HAD_STOP.has(w));
   const exact = new Set(marks.filter(w => !w.endsWith('*'))), starts = marks.filter(w => w.endsWith('*')).map(w => w.slice(0, -1));
   const hit = w => { const n = norm(w).replace(/^[وفبلك](?=..{3})/, ''), m = norm(w); return [n, m].some(x => x.length > 1 && (exact.has(x) || starts.some(s => x.startsWith(s)))); };
-  const phraseRx = new RegExp(' (?:' + cur.phrases.map(p => p.split(' ').map(w => '[وفبلك]?' + (w.endsWith('*') ? w.slice(0, -1) + '\\S*' : w)).join(' ')).join('|') + ') ');
+  const phraseRx = cur.rx;
   let part = null;
   for (const r of HSR.rows) {
     if (r.ch !== part) { part = r.ch; out.append(el('h3', { class: 'hs-part', text: part ? 'من أبواب في الموضوع' : 'ذكرته في أبواب ثانية' })); }
@@ -2671,6 +2678,59 @@ function hadTopicShow(st, out) {
       c ? el('span', { class: 'hs-bab', text: c.t }) : null, snip));
   }
   if (HSR.rows.length < HSR.total) out.append(el('button', { class: 'btn', text: `اعرض المزيد (${num(HSR.total - HSR.rows.length)} باقي)`, onclick: () => hadSearchRun(HSR.rows.length) }));
+}
+/* ---- «باقي الكتب»: the same topic in every other text book of the library (table midad_pages, one row a page) */
+var BKS = { rows: [], total: 0, nb: 0, cat: '', key: '', seq: 0, busy: false };
+// the hadith books have their own search above, so they are left out here
+const BKS_SKIP = /^(?:bihar-|cls-(?:kafi|faqih|tahdhib|istibsar|wasail|mustadrak)-)/;
+async function bksRun(off) {
+  const cur = HTP.cur, seq = ++BKS.seq; if (!cur) return;
+  if (!off) { BKS.rows = []; BKS.total = BKS.nb = 0; }
+  BKS.busy = true; BKS.err = ''; bksShow();
+  try {
+    const books = BKS.cat ? [...S.books.values()].filter(b => catOf(b) === BKS.cat).map(b => b.id) : null;
+    const { data, error } = await sb.rpc('midad_pages_search', { phrases: cur.phrases, books, lim: 20, off });
+    if (error) throw error;
+    if (seq !== BKS.seq) return;
+    BKS.rows = BKS.rows.concat(data); BKS.key = cur.q;
+    if (data.length) { BKS.total = Number(data[0].total); BKS.nb = Number(data[0].nb); }
+  } catch (e) { if (seq === BKS.seq) BKS.err = errText(e); }
+  finally { if (seq === BKS.seq) { BKS.busy = false; bksShow(); } }
+}
+function bksShow() {
+  const st = $('#hsStatus'), out = $('#hsRes'); if (!st || !out || HTP.tab !== 'books' || HSR.mode !== 'topic') return;
+  out.textContent = '';
+  st.className = BKS.err ? 'status err' : 'status';
+  st.textContent = BKS.err || (BKS.busy && !BKS.rows.length ? 'يدوّر في باقي الكتب…' : BKS.total ? `لقيت ${BKS.total >= 6000 ? 'أكثر من ' : ''}${num(BKS.total)} صفحة في ${num(BKS.nb)} كتاب، والأقرب للموضوع أول.` : 'ما لقيت الموضوع في هالكتب.');
+  out.append(el('div', { class: 'chips' }, ['', ...CATS].map(c => el('button', { type: 'button', text: c || 'كل الأقسام', 'aria-pressed': String(BKS.cat === c), onclick: () => { BKS.cat = c; bksRun(0); } }))));
+  const rx = HTP.cur.rx;
+  for (const r of BKS.rows) {
+    const b = S.books.get(r.bk); if (!b) continue;
+    const { s, map } = normMap(r.t.replace(/\s+/g, ' ')), raw = r.t.replace(/\s+/g, ' '), snip = el('span', { class: 's' });
+    const flat = ' ' + s.replace(/\s/g, ' ') + ' ', m = rx.exec(flat);
+    const a = m ? map[Math.min(m.index, map.length - 1)] : 0, z = m ? (map[m.index + m[0].length - 2] ?? raw.length) : 0;
+    let from = Math.max(0, a - 110), to = Math.min(raw.length, z + 170);
+    if (from) from = raw.indexOf(' ', from) + 1; if (to < raw.length) to = Math.max(z, raw.lastIndexOf(' ', to));
+    snip.append((from ? '… ' : '') + raw.slice(from, a)); if (m) snip.append(el('mark', { text: raw.slice(a, z) }));
+    snip.append(raw.slice(z, to) + (to < raw.length ? ' …' : ''));
+    out.append(el('button', { class: 'hv-src', onclick: () => hadOpenInBook(r.bk, r.u) },
+      el('span', { class: 't', text: b.title }), el('span', { class: 'c', text: `ص${hadNum(r.p)}` }), catOf(b) ? el('span', { class: 'hs-bab', text: catOf(b) }) : null, snip));
+  }
+  if (BKS.rows.length && BKS.rows.length < BKS.total) out.append(el('button', { class: 'btn', disabled: BKS.busy, text: BKS.busy ? 'يحمّل…' : 'اعرض المزيد', onclick: () => bksRun(BKS.rows.length) }));
+}
+// admin: put a new text book into the search, page by page
+async function bksIndex(id, blob) {
+  if (!Meta.canAdd || BKS_SKIP.test(id)) return;
+  try {
+    const d = JSON.parse(await blob.text()), doc = new DOMParser(), rows = [];
+    (d.chapters || []).forEach((c, u) => {
+      const body = doc.parseFromString(String(c.html || '').replace(/<\/(p|div|h\d|li)>/g, '\n</$1>'), 'text/html').body;
+      body.querySelectorAll('.pgno').forEach(x => x.remove());
+      const t = body.textContent.replace(/[ \t]+/g, ' ').trim();
+      if (t.length > 15) rows.push({ bk: id, u, p: Array.isArray(d.pno) ? d.pno[u] : u + 1, t: t.slice(0, 60000) });
+    });
+    for (let j = 0; j < rows.length; j += 100) { const { error } = await sb.from('midad_pages').upsert(rows.slice(j, j + 100)); if (error) throw error; }
+  } catch (e) { console.warn('book search index', e); }
 }
 // admin: load every hadith into midad_hadith, volume by volume; a volume already complete is skipped
 async function hadIdxImport() {
@@ -3332,6 +3392,7 @@ async function publishBook(b, file) {
   const { error } = await sb.from('midad_books').upsert({ id: b.id, title: b.title, format: b.format, storage_path: path, packed, size: file.size });
   if (error) throw error;
   b.assetId = path;
+  if (packed) bksIndex(b.id, blob);
   await loadLibrary();
   return true;
 }
@@ -3380,6 +3441,8 @@ async function migrateLocal() {
   if (migrating) return; migrating = true;
   for (const [id, u] of S.userState) {
     if (id === SAMPLE_ID || S.lib.has(id) || !['pdf', 'epub'].includes(u.format)) continue;
+    // a removed duplicate must not come back from this device when the library still has the same title
+    if ([...S.lib.values()].some(x => x.title === u.title)) continue;
     const file = await IDB.get('files', id); if (!file) continue;
     const b = S.books.get(id) || blankMeta(structuredClone(u)); b.id = id;
     b.pendingUpload = true; S.books.set(id, b); if ($('#readView').hidden) renderLibrary();
@@ -3544,6 +3607,7 @@ ${imgs ? '' : batch.map((n, i) => `[[صفحة ${n}]]\n${texts[i]}`).join('\n\n')
     if (up.error) throw up.error;
     const { error } = await sb.from('midad_books').upsert({ id: nid, title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
     if (error) throw error;
+    bksIndex(nid, blob);
     try { await IDB.put('files', nid, blob); } catch { memFiles.set(nid, blob); }
     await Promise.all([IDB.del('text', key), IDB.del('text', id), IDB.del('text', id + ':ov')]);
     CONV.delete(id); await loadLibrary();
