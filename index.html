@@ -1141,9 +1141,16 @@ function volSplit(b) {
 // Arabic index order: diacritics and the article «ال» are ignored, as in Arabic dictionaries.
 const sortKey = s => norm(s).replace(/(^|\s)(?:وال|ال)(?=\S)/g, '$1');
 const AR_COLL = new Intl.Collator('ar');
+const ALPHA_KEYS = new Map(); // title -> its sort key, so a big library sorts quickly
+function alphaKey(b) {
+  const id = `${b.id}|${b.title || ''}`;
+  let k = ALPHA_KEYS.get(id);
+  if (!k) { const v = volSplit(b); k = { base: sortKey(v.base), vol: v.vol }; ALPHA_KEYS.set(id, k); }
+  return k;
+}
 function byAlpha(a, b) {
-  const x = volSplit(a), y = volSplit(b);
-  return AR_COLL.compare(sortKey(x.base), sortKey(y.base)) || x.vol - y.vol || AR_COLL.compare(a.title || '', b.title || '');
+  const x = alphaKey(a), y = alphaKey(b);
+  return AR_COLL.compare(x.base, y.base) || x.vol - y.vol || AR_COLL.compare(a.title || '', b.title || '');
 }
 const COVER_TONES = { 'القرآن الكريم': ['#1c4f3f', '#235c49', '#174238'], 'فقه': ['#5a2a1e', '#6b3322', '#4b2219'], 'روايات': ['#1d3d5c', '#24496b', '#18324d'],
   'عقائد': ['#27406b', '#2f4c7d', '#1f3457'], 'أصول الفقه': ['#6a3a1a', '#7a4522', '#573015'], 'أدعية وزيارات': ['#1f5560', '#28656f', '#194650'],
@@ -1172,7 +1179,7 @@ function renderLibrary() {
   renderCats(all);
   const inCat = b => catSel === 'all' || (catSel === 'none' ? !catOf(b) : catOf(b) === catSel);
   const books = all.filter(b => inCat(b) && titleMatch(b.title || '', q));
-  if (catSel === 'all') books.sort(byAlpha);
+  books.sort(byAlpha); // every section, not only «الكل»
   $('#libSearchBox').hidden = all.length < 2;
   $('#libCount').textContent = q ? `${num(books.length)} من ${num(all.length)}` : '';
   for (const b of books) shelf.append(bookCard(b));
