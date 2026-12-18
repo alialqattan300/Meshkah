@@ -7,6 +7,7 @@
     "@supabase/supabase-js": "2.117.3"
   },
   "scripts": {
-    "test:poetry": "node tests/poetry/run.mjs"
+    "test:poetry": "node tests/poetry/run.mjs",
+    "test:verse": "node tests/verse/run.mjs"
   }
 }
