@@ -30,3 +30,4 @@
 | الكافي (٨ أجزاء) | 0350AH/…/0329IbnYacqubKulayni.Kafi.Shia001122Vols-ara1.mARkdown (روايات) |
 | شرح أصول الكافي للمازندراني (١٢ جزءاً) | 1100AH/…/1081MuhammadSalihMazandarani.SharhUsulKafi.Shia001174Vols-ara1 (روايات) |
 | منهاج الصالحين للسيد الخوئي (جزءان)، وللسيد محمد صادق الروحاني (جزءان)، وللشيخ وحيد الخراساني (٣ أجزاء) | 1425AH/…/1413TajDinKhui.MinhajSalihin.Shia000723Vols-ara1 و1450AH/…/1450SadiqRuhani.MinhajSalihin.Shia000801Vols-ara1 و1450AH/…/1450WahidKhurasani.MinhajSalihin.Shia000806Vols-ara1 (قسم «فقه») |
+| معجم رجال الحديث للسيد الخوئي (٢٤ جزءاً) | 1425AH/…/1413TajDinKhui.MucjamRijal.Shia002992Vols-ara1 (قسم «رجال»)، بعد إصلاح عناوين تراجمه بـ `tools/rawi/khoei/fix.py` |
