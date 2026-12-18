@@ -325,6 +325,8 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .auth .sent { display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 14px; padding: 18px; line-height: 1.8; }
 .auth .sent h2 { margin: 0; font-size: 19px; color: var(--accent); }
 .auth .sent b { direction: ltr; unicode-bidi: isolate; }
+.auth .sent .otp { display: flex; flex-direction: column; gap: 8px; background: none; border: 0; padding: 0; }
+.auth .sent .otp input { font-size: 22px; letter-spacing: 6px; text-align: center; }
 .auth .status.err { color: var(--bad); }
 .who { font-size: 13px; color: var(--muted); }
 
@@ -503,11 +505,16 @@ details.item summary { cursor: pointer; font-weight: 500; }
       </form>
       <div class="sent" id="authSent" hidden role="status">
         <h2>باقي خطوة وحدة</h2>
-        <p>أرسلنا رسالة تأكيد إلى <b id="sentTo"></b>. افتحها واضغط الرابط اللي فيها، وبعدين ارجع هني وادخل.</p>
+        <p>أرسلنا رمز تأكيد إلى <b id="sentTo"></b>. اكتب الرمز اللي في الرسالة هني:</p>
+        <form class="otp" id="otpForm" novalidate>
+          <label class="lbl" for="otpCode">رمز التأكيد</label>
+          <input type="text" id="otpCode" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="12" placeholder="123456" spellcheck="false">
+          <button class="btn primary" id="otpGo" type="submit">تأكيد ودخول</button>
+        </form>
         <p class="hint">ما لقيتها؟ شوف مجلد البريد غير المرغوب (Spam)، أو أعد الإرسال.</p>
         <div class="row">
-          <button class="btn primary" id="sentLogin" type="button">أكدت إيميلي، خلني أدخل</button>
-          <button class="btn" id="sentResend" type="button">أعد إرسال الرسالة</button>
+          <button class="btn" id="sentResend" type="button">أعد إرسال الرمز</button>
+          <button class="btn" id="sentLogin" type="button">أكدت من الرابط، خلني أدخل</button>
         </div>
         <p class="status" id="sentStatus" role="status"></p>
       </div>
@@ -5164,8 +5171,30 @@ function authMode(m, keepStatus) {
 }
 function authSentShow(email) {
   $('#sentTo').textContent = email;
-  $('#sentStatus').textContent = '';
+  $('#sentStatus').className = 'status'; $('#sentStatus').textContent = '';
+  $('#otpCode').value = '';
   $('#authForm').hidden = true; $('#authSent').hidden = false;
+  setTimeout(() => $('#otpCode').focus(), 50);
+}
+// The confirmation mail carries a code, not a link: a lone link to an unknown address is what lands mail in spam.
+const OTP_DIGITS = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9' };
+function otpClean(v) { return String(v || '').replace(/[٠-٩۰-۹]/g, d => OTP_DIGITS[d]).replace(/\D/g, ''); }
+async function otpVerify() {
+  const email = $('#sentTo').textContent, token = otpClean($('#otpCode').value), st = $('#sentStatus');
+  st.className = 'status';
+  if (token.length < 6) { st.className = 'status err'; st.textContent = 'اكتب الرمز كامل مثل ما هو في الرسالة.'; return; }
+  st.textContent = 'يتأكد…'; $('#otpGo').disabled = true;
+  let r = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  if (r.error) r = await sb.auth.verifyOtp({ email, token, type: 'signup' });
+  $('#otpGo').disabled = false;
+  if (r.error || !r.data || !r.data.session) {
+    const m = (r.error && r.error.message) || '';
+    st.className = 'status err';
+    st.textContent = /expired|invalid|not found/i.test(m) || !m ? 'الرمز غلط أو انتهى. تأكد منه، أو اضغط «أعد إرسال الرمز».' : AUTH_ERR(m);
+    return;
+  }
+  st.textContent = '';
+  startApp(r.data.session.user);
 }
 async function authSubmit() {
   const kind = $('#authForm').dataset.mode;
@@ -5195,7 +5224,7 @@ async function authSubmit() {
   if (error) {
     const m = error.message || '';
     if (kind === 'up' && /already registered|already been registered/i.test(m)) { authMode('in', true); return bad('هالإيميل عنده حساب من قبل. اكتب كلمة السر واضغط «دخول».'); }
-    if (kind === 'in' && /confirm/i.test(m)) { authSentShow(email); $('#sentStatus').textContent = 'حسابك موجود بس الإيميل للحين ما تأكد.'; return; }
+    if (kind === 'in' && /confirm/i.test(m)) { authSentShow(email); $('#sentStatus').textContent = 'حسابك موجود بس الإيميل للحين ما تأكد. اكتب الرمز اللي وصلك، أو اضغط «أعد إرسال الرمز».'; return; }
     return bad(AUTH_ERR(m));
   }
   // Supabase answers a sign-up for an email that already has an account with no error and no identities
@@ -5211,13 +5240,15 @@ $('#tabIn').addEventListener('click', () => authMode('in'));
 $('#tabUp').addEventListener('click', () => authMode('up'));
 $('#toUp').addEventListener('click', () => authMode('up'));
 $('#sentLogin').addEventListener('click', () => { authMode('in'); $('#authPass').focus(); });
+$('#otpForm').addEventListener('submit', e => { e.preventDefault(); otpVerify(); });
+$('#otpCode').addEventListener('input', e => { const v = otpClean(e.target.value); if (v !== e.target.value) e.target.value = v; });
 $('#sentResend').addEventListener('click', async e => {
   const b = e.currentTarget, st = $('#sentStatus');
   b.disabled = true; st.className = 'status'; st.textContent = 'يرسل…';
   const { error } = await sb.auth.resend({ type: 'signup', email: $('#sentTo').textContent, options: { emailRedirectTo: location.origin + location.pathname } });
   b.disabled = false;
   if (error) { st.className = 'status err'; st.textContent = AUTH_ERR(error.message || ''); }
-  else st.textContent = 'انرسلت رسالة جديدة. شوف إيميلك.';
+  else { st.textContent = 'انرسل رمز جديد. استخدم الرمز اللي في آخر رسالة.'; $('#otpCode').value = ''; $('#otpCode').focus(); }
 });
 $('#showPass').addEventListener('change', e => { const t = e.target.checked ? 'text' : 'password'; $('#authPass').type = t; $('#authPass2').type = t; });
 if (/^#signup$/.test(location.hash)) authMode('up');
