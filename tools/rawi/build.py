@@ -39,6 +39,7 @@ BOOK_INFO = {
     'tatmim': ('تتميم أمل الآمل', 'القزويني', 1200),
     'wahid': ('تعليقة الوحيد على منهج المقال', 'الوحيد البهبهاني', 1205),
     'takmila': ('تكملة أمل الآمل', 'السيد حسن الصدر', 1354),
+    'khoei': ('معجم رجال الحديث للسيد الخوئي', 'السيد الخوئي', 1413),
 }
 
 # ---------- text helpers ----------
@@ -319,7 +320,72 @@ def scope(e, nt):
     return (0, end)
 
 
+
+# السيد الخوئي argues with every source before he gives his own word, so only his own conclusion about the man counts:
+# «وكيف كان فالرجل ثقة»، «فالرجل مجهول الحال»، «والمتحصل أن الرجل لم تثبت وثاقته»، «ثقة، لأنه من مشايخ النجاشي».
+# What he quotes («قال النجاشي: "…ثقة"») and what he says of a route or of another man in the entry never counts.
+KA, KZ = r'(?<![ء-ي])', r'(?![ء-ي])'
+
+
+def kh_nz(s):
+    s = re.sub('[إأآ]', 'ا', s).replace('ى', 'ي').replace('ة', 'ه')
+    return re.sub(r'[\u064B-\u0652\u0640]', '', s)
+
+
+KH_LEAD = (r'(?:وكيف\s+كان|والمتحصل|فالمتحصل|المتحصل|فتحصل|والحاصل|فالحاصل|فالنتيجه|والنتيجه|فالصحيح|والصحيح|وعليه|'
+           r'وعلي\s+ذلك|وعلي\s+هذا|اذن|اذا|فالظاهر|والظاهر|الظاهر|ثم|نعم|وبذلك|فلا\s+بد|فلابد|وعلي\s+كل\s+تقدير|'
+           r'وعلي\s+كل\s+حال|وعلي\s+اي\s+حال|علي\s+كل\s+تقدير|مما\s+ذكرناه|مما\s+ذكرنا)?')
+KH_HEAD = (r'^\W*(?:' + KH_LEAD + r'\s*[،,]?\s*)?(?:(?:من|مما)\s+\S+\s+(?:ذكرناه|ذكرنا|تقدم)\s*[:،,]?\s*)?(?:ان\s+)?'
+           r'(?:فالرجل|والرجل|الرجل|ان\s+الرجل)\s+(?:علي\s+كل\s+تقدير\s*[،,]?\s*)?')
+KH_RULES = [(re.compile(rx), lab, kind) for rx, lab, kind in [
+    (KH_HEAD + r'(?:من\s+)?الثقات\s+الاجلاء', 'ثقة جليل', 'tawthiq'),
+    (KH_HEAD + r'(?:من\s+)?(?:الثقات|ثقه)' + KZ, 'ثقة', 'tawthiq'),
+    (KH_HEAD + r'ممدوح' + KZ, 'ممدوح', 'madh'),
+    (KH_HEAD + r'من\s+الحسان', 'ممدوح (من الحسان)', 'madh'),
+    (KH_HEAD + r'(?:لم\s+تثبت\s+وثاقته|غير\s+ثابت\s+الوثاقه)', 'لم تثبت وثاقته', 'majhul'),
+    (KH_HEAD + r'مجهول' + KZ, 'مجهول', 'majhul'),
+    (KH_HEAD + r'ضعيف' + KZ, 'ضعيف', 'jarh'),
+    # the opening of his entry for النجاشي's teachers
+    (r'^\W*(?:وهو\s+)?ثقه\s*[،,]?\s*لانه\s+من\s+مشايخ', 'ثقة (من مشايخ النجاشي)', 'tawthiq'),
+]]
+
+
+def khoei_rulings(text):
+    t = re.sub(r'"[^"]{0,2000}"', ' ', text)
+    out, seen = [], set()
+    for sent in re.split(r'(?<=[.؛:])\s', t):
+        for seg in re.split(r'(?<=[،,])\s', sent):
+            ns = kh_nz(seg).strip()
+            for rx, lab, kind in KH_RULES:
+                m = rx.search(ns)
+                if not m or lab in seen or kind in {r['k'] for r in out if r['k'] == 'tawthiq' and kind == 'tawthiq'}:
+                    continue
+                if re.search(KA + r'(?:لو|ان\s+كان|اذا\s+كان)' + KZ, ns[:m.end()]):  # «لو كان الرجل ثقة»
+                    continue
+                before = kh_nz(sent)[:max(0, kh_nz(sent).find(ns))]
+                if re.search(KA + r'(?:بناء\s+علي|علي\s+تقدير(?!\s+كل)|ان\s+صح|ان\s+ثبت)' + KZ, before[-120:]):
+                    continue  # «نعم بناء على اتحاده مع محمد بن عمر، فالرجل ممدوح»
+                if kind != 'tawthiq' and re.search(KA + r'(?:الا\s+ان|لكن|ولكن)' + KZ, kh_nz(sent)[kh_nz(sent).find(ns) + m.end():][:160]):
+                    continue  # «الرجل لم يوثق… إلا أن وجوده في أسناد تفسير القمي كاف»
+                seen.add(lab)
+                c = sent.strip()
+                out.append({'t': lab, 'k': kind, 'c': c if len(c) <= 260 else c[:260].rsplit(' ', 1)[0] + '…', 'w': seg.strip().rstrip('،,').strip()})
+                break
+    return out
+
+def khoei_cap(text, cap=1500):
+    """the head of his entry, then his own conclusions about the man, which often come at its end, so a capped
+    entry still holds what khoei_rulings reads in it"""
+    if len(text) <= cap:
+        return text
+    head = text[:cap].rsplit(' ', 1)[0]
+    tail = [r['c'].rstrip('…') for r in khoei_rulings(text) if r['c'].rstrip('…') not in head]
+    return head + ' …' + (' ' + ' … '.join(tail) if tail else '') + ' … (بقية الترجمة في «' + BOOK_INFO['khoei'][0] + '» في المكتبة)'
+
+
 def rulings_for(e):
+    if e['book'] == 'khoei':
+        return khoei_rulings(e['text'])
     nt, idx = norm_map(e['text'])
     spans = []
     if e['book'] == 'kashshi':
@@ -533,9 +599,10 @@ def sect_counts(r):
 # العلامة، ابن داود and ابن الغضائري come next, and the later books only when the earlier ones say nothing.
 # الكشي's narrations and the commentaries argue over the others, so they never decide it.
 TIERS = [('najashi', 'tusi_fihrist', 'tusi_rijal'), ('khulasa', 'ibndawud', 'ghadairi'),
-         ('naqd', 'taraif', 'idah', 'maalim', 'muntajab', 'amal', 'tatmim', 'takmila', 'darajat')]
+         ('naqd', 'taraif', 'idah', 'maalim', 'muntajab', 'amal', 'tatmim', 'takmila', 'darajat'),
+         ('khoei',)]  # السيد الخوئي's own conclusion, when no earlier book judges the man
 WHO = {'najashi': 'النجاشي', 'tusi_fihrist': 'الطوسي', 'tusi_rijal': 'الطوسي', 'khulasa': 'العلامة', 'ibndawud': 'ابن داود',
-       'ghadairi': 'ابن الغضائري', 'kashshi': 'الكشي'}
+       'ghadairi': 'ابن الغضائري', 'kashshi': 'الكشي', 'khoei': 'السيد الخوئي'}
 
 
 def verdict_of(rul):
@@ -692,7 +759,7 @@ for key, es in groups.items():
         'stud': dedup(stud)[:80],
         'r': rul,
         'e': [{'b': x['book'], 'n': x['n'], 's': x['section'],
-               't': x['text'] if x['book'] not in LONG_CAP or len(x['text']) <= LONG_CAP[x['book']] else x['text'][:LONG_CAP[x['book']]].rsplit(' ', 1)[0] + ' … (بقية الترجمة في «' + BOOK_INFO[x['book']][0] + '» في المكتبة)'} for x in es],
+               't': khoei_cap(x['text']) if x['book'] == 'khoei' else x['text'] if x['book'] not in LONG_CAP or len(x['text']) <= LONG_CAP[x['book']] else x['text'][:LONG_CAP[x['book']]].rsplit(' ', 1)[0] + ' … (بقية الترجمة في «' + BOOK_INFO[x['book']][0] + '» في المكتبة)'} for x in es],
     })
 
 # resolve teacher/student names to narrator ids where the match is unambiguous

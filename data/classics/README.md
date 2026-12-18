@@ -29,3 +29,6 @@
 | مسالك الأفهام (١٥ جزءاً)، الروضة البهية (جزءان، طبعة حاشية سلطان العلماء)، مدارك الأحكام (٨ أجزاء)، جواهر الكلام (٤٣ جزءاً) | 0975AH و1025AH و1275AH، قسم «فقه». في المسالك والمدارك خط «──────────» يفصل المتن عن الشرح |
 | الكافي (٨ أجزاء) | 0350AH/…/0329IbnYacqubKulayni.Kafi.Shia001122Vols-ara1.mARkdown (روايات) |
 | شرح أصول الكافي للمازندراني (١٢ جزءاً) | 1100AH/…/1081MuhammadSalihMazandarani.SharhUsulKafi.Shia001174Vols-ara1 (روايات) |
+| منهاج الصالحين للسيد الخوئي (جزءان)، وللسيد محمد صادق الروحاني (جزءان)، وللشيخ وحيد الخراساني (٣ أجزاء) | 1425AH/…/1413TajDinKhui.MinhajSalihin.Shia000723Vols-ara1 و1450AH/…/1450SadiqRuhani.MinhajSalihin.Shia000801Vols-ara1 و1450AH/…/1450WahidKhurasani.MinhajSalihin.Shia000806Vols-ara1 (قسم «فقه») |
+| معجم رجال الحديث للسيد الخوئي (٢٤ جزءاً) | 1425AH/…/1413TajDinKhui.MucjamRijal.Shia002992Vols-ara1 (قسم «رجال»)، بعد إصلاح عناوين تراجمه بـ `tools/rawi/khoei/fix.py` |
+| تكملة منهاج الصالحين والمسائل المنتخبة ومناسك الحج للسيد محمد صادق الروحاني (قسم «فقه») | 1450AH/…/1450SadiqRuhani.TakmilatMinhajSalihin.Shia000764-ara1 و1450SadiqRuhani.MasailMuntakhaba.Shia000763-ara1 و1450SadiqRuhani.ManasikHajj.Shia000784-ara1 |

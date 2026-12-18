@@ -21,6 +21,8 @@ sys.path.insert(0, str(HERE))
 import salam  # noqa: E402
 import split  # noqa: E402
 import fixes  # noqa: E402
+sys.path.insert(0, str(HERE / 'khoei'))
+from merge import own_verdict  # noqa: E402
 
 
 def redo(d):
@@ -51,4 +53,6 @@ if __name__ == '__main__':
     for d in data['n']:
         redo(d)
     salam.apply(data['n'])
+    for d in data['n']:
+        own_verdict(d)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
