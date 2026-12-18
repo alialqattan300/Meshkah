@@ -2145,7 +2145,7 @@ async function clsUpload(v) {
   const src = await r.json();
   const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
   const id = clsId(v), path = clsPath(v), old = S.books.get(id) && S.books.get(id).assetId;
-  const blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: 'OpenITI' })], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: v.src || 'OpenITI' })], { type: 'application/json' });
   const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json', upsert: true });
   if (up.error) throw up.error;
   const { error } = await sb.from('midad_books').upsert({ id, title: v.title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
