@@ -319,8 +319,19 @@ details.item summary { cursor: pointer; font-weight: 500; }
 
 #toast { position: fixed; z-index: 50; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
 
+.rnav { display: none; }
 @media (max-width: 760px) {
   .brand h1 { font-size: 32px; }
+  .rtools { display: none; }
+  .rbar { flex-wrap: nowrap; }
+  .rnav { display: flex; gap: 4px; position: relative; flex: none; background: var(--surface); border-top: 1px solid var(--line); padding: 6px var(--gut-r) 6px var(--gut-l); }
+  .rnav > button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; border: 0; background: none; border-radius: 12px; font-size: 12.5px; color: var(--muted); }
+  .rnav > button[aria-pressed="true"], .rnav > button[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
+  .rnav > button .icon { width: 22px; height: 22px; }
+  .rsheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; position: absolute; bottom: 100%; left: 0; right: 0; z-index: 19; background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / .18); padding: 14px var(--gut-r) 12px var(--gut-l); }
+  .rsheet button { min-height: 52px; border: 1px solid var(--line); background: var(--paper); border-radius: 12px; font-size: 14px; }
+  .rsheet button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .rt-zoom { display: flex; gap: 8px; } .rt-zoom button { flex: 1; font-size: 20px; }
   #drawer { position: fixed; inset: auto 0 0 0; width: auto; height: 74%; border-inline-start: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / .18); z-index: 20; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .page .pno { display: none; }
   .flow { font-size: calc(18px * var(--fs)); }
@@ -664,9 +675,9 @@ details.item summary { cursor: pointer; font-weight: 500; }
   <section id="readView" hidden aria-label="القارئ">
     <header class="rbar">
       <div class="rtitle">
-        <button class="btn ghost small" id="backBtn" aria-label="رجوع للمكتبة">
+        <button class="btn" id="backBtn" aria-label="رجوع للصفحة الرئيسية">
           <svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-          المكتبة
+          الرئيسية
         </button>
         <h2 id="rTitle"></h2>
         <span class="rpos" id="rPos"></span>
@@ -838,6 +849,21 @@ details.item summary { cursor: pointer; font-weight: 500; }
         </div>
       </aside>
     </div>
+    <!-- phone: four buttons at the bottom; «أدوات» opens the rest -->
+    <nav class="rnav" id="rnav" aria-label="أدوات القارئ">
+      <div class="rsheet" id="rTools" hidden role="group" aria-label="أدوات">
+        <button type="button" data-open="summary">لخّص</button>
+        <button type="button" data-open="tashkeel">تشكيل</button>
+        <button type="button" data-open="quiz">اختبرني</button>
+        <button type="button" data-open="rawi">راوي</button>
+        <button type="button" id="rtAlt" hidden></button>
+        <span class="rt-zoom"><button type="button" id="rtZoomOut" aria-label="تصغير">−</button><button type="button" id="rtZoomIn" aria-label="تكبير">+</button></span>
+      </div>
+      <button type="button" id="rnBm"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>علامة</button>
+      <button type="button" data-open="search"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>بحث</button>
+      <button type="button" data-open="notes"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 9h6M9 13h6"/></svg>ملاحظاتي</button>
+      <button type="button" id="rnTools" aria-expanded="false" aria-controls="rTools"><svg class="icon" viewBox="0 0 24 24"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>أدوات</button>
+    </nav>
   </section>
 
   <div id="selbar" hidden role="toolbar" aria-label="أدوات النص المحدد">
@@ -1266,7 +1292,7 @@ function homeRow(title, list, total, onAll) {
 function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
 function renderHome(all) {
   const box = $('#home'); box.textContent = '';
-  const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 12);
+  const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
   if (recent.length) box.append(homeRow('كمّل القراءة', recent));
   for (const c of CATS) {
     const list = all.filter(b => catOf(b) === c).sort(byAlpha);
@@ -1544,7 +1570,6 @@ const CATS = ['القرآن الكريم', 'عقائد', 'فقه', 'أصول ا�
 const CAT_PATH = '_meta/categories.json';
 S.cats = {};
 let catSel = 'all';
-try { catSel = localStorage.getItem('meshkah.cat') || 'all'; } catch { /* private mode */ }
 function catOf(b) {
   const c = S.cats[b.id] || (b.id.endsWith(TSH_SUFFIX) ? S.cats[b.id.slice(0, -TSH_SUFFIX.length)] : '');
   return CATS.includes(c) ? c : '';
@@ -4417,11 +4442,14 @@ async function openBook(id, at) {
   }
   closeReader();
   showView('read');
+  // a «#read» entry in the history, so the phone's back gesture returns to the home page instead of leaving مشكاة
+  try { if (location.hash === '#read') history.replaceState({ read: 1 }, '', '#read'); else history.pushState({ read: 1 }, '', '#read'); } catch { /* ignore */ }
   $('#rTitle').textContent = baseOf(b) ? baseOf(b).title : b.title; $('#rPos').textContent = '';
   const alt = baseOf(b) || twinOf(b), av = $('#altView');
   av.hidden = !alt; av.textContent = baseOf(b) ? 'شكل الكتاب' : 'اقرأه كنص';
   av.title = baseOf(b) ? 'افتح نفس الصفحة بشكل الكتاب الأصلي' : 'افتح نفس الصفحة كنص يكبر خطه';
   av.onclick = alt ? () => { const u = S.cur ? S.cur.R.current().u : 0; openBook(alt.id, { u, f: 0 }); } : null;
+  $('#rtAlt').hidden = !alt; $('#rtAlt').textContent = av.textContent;
   const ld = $('#loading'); ld.hidden = false; ld.textContent = 'جاري فتح الكتاب…';
   const scroller = $('#scroller'); scroller.textContent = ''; scroller.scrollTop = 0;
   try {
@@ -4465,7 +4493,7 @@ function closeReader() {
   if (ro) { ro.disconnect(); ro = null; }
   S.cur = null; S.lastSel = null; S.selRange = null;
   $('#idxNote').hidden = true;
-  closeDrawer();
+  closeDrawer(); rToolsShow(false);
 }
 function savePos(now) {
   const c = S.cur; if (!c) return;
@@ -4552,16 +4580,23 @@ function openDrawer(tab, focusId) {
   $('#drawer').hidden = false; S.tab = tab;
   $$('.tabs [role="tab"]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === tab)));
   $$('.panel[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== tab; });
-  $$('.rtools [data-open]').forEach(t => t.setAttribute('aria-pressed', String(t.dataset.open === tab)));
+  $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', String(t.dataset.open === tab)));
+  rToolsShow(false);
   if (tab === 'notes') refreshNotes(focusId);
   if (tab === 'search') setTimeout(() => $('#q').focus({ preventScroll: true }), 50);
 }
-function closeDrawer() { $('#drawer').hidden = true; $$('.rtools [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
+function closeDrawer() { $('#drawer').hidden = true; $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
+function rToolsShow(on) { $('#rTools').hidden = !on; $('#rnTools').setAttribute('aria-expanded', String(on)); }
 $$('.tabs [role="tab"]').forEach(t => t.addEventListener('click', () => openDrawer(t.dataset.tab)));
-$$('.rtools [data-open]').forEach(t => t.addEventListener('click', () => {
+$$('.rtools [data-open], #rnav [data-open]').forEach(t => t.addEventListener('click', () => {
   if (!$('#drawer').hidden && S.tab === t.dataset.open) closeDrawer(); else openDrawer(t.dataset.open);
 }));
 $('#drawerClose').addEventListener('click', closeDrawer);
+$('#rnTools').addEventListener('click', () => { const on = $('#rTools').hidden; if (on) closeDrawer(); rToolsShow(on); });
+$('#rnBm').addEventListener('click', () => { rToolsShow(false); addBookmark(''); });
+$('#rtAlt').addEventListener('click', () => { rToolsShow(false); $('#altView').click(); });
+$('#rtZoomIn').addEventListener('click', () => zoom(1));
+$('#rtZoomOut').addEventListener('click', () => zoom(-1));
 
 /* chips */
 function chipVal(sel) { const b = $(sel + ' [aria-pressed="true"]'); return b ? b.dataset.v : null; }
@@ -5082,7 +5117,16 @@ $('#bmQuick').addEventListener('click', () => addBookmark(''));
 $('#bmForm').addEventListener('submit', e => { e.preventDefault(); addBookmark($('#bmNote').value.trim()); $('#bmNote').value = ''; });
 
 /* ================= reader chrome ================= */
-$('#backBtn').addEventListener('click', () => { closeReader(); showView('lib'); });
+// «الرئيسية» and the back gesture both close the book and land on the home page: «كمّل القراءة» and the shelves
+function goHome() {
+  closeReader();
+  catSel = 'all'; homeGrid = false; $('#libQ').value = '';
+  try { localStorage.setItem('meshkah.cat', 'all'); } catch { /* ignore */ }
+  showView('lib'); $('#libView').scrollTo({ top: 0 });
+}
+$('#backBtn').addEventListener('click', () => { if (location.hash === '#read') history.back(); else goHome(); });
+window.addEventListener('popstate', () => { if (!$('#readView').hidden && location.hash !== '#read') goHome(); });
+if (location.hash === '#read') try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ }
 $('#scroller').addEventListener('scroll', debounce(updatePos, 200), { passive: true });
 $('#scroller').addEventListener('scroll', debounce(() => savePos(false), 1500), { passive: true });
 /* text size: the + − buttons and a two-finger pinch. The text grows and wraps again, so no word goes off
