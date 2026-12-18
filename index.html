@@ -1783,7 +1783,7 @@ function khoeiBox(x, small) {
     const e = x.e.find(y => y.b === 'khoei' && y.n === o.n);
     box.append(el('div', { class: 'rul', 'data-k': o.k || '' },
       o.v ? el('span', { class: 'vb', 'data-v': KH_V[o.v] || o.v, text: o.v }) : el('span', { class: 'meta', text: 'ما لُخّص له حكم' }),
-      o.c ? el('q', { text: o.c }) : null,
+      o.c && o.c !== o.v ? el('q', { text: o.c }) : null,
       el('span', { class: 'meta', text: ` المعجم رقم ${num(o.n)}` + (e ? '، ' + e.s : '') + (o.ref ? '، وحكمه في الراوي المتحد معه' : '') })));
   }
   if (!small) box.append(el('p', { class: 'rawi-note', text: 'رأيه كما لخّصه تلميذه الشيخ محمد الجواهري في «المفيد من معجم رجال الحديث». نص ترجمته كاملة تحت في «ترجمته في كتب الرجال».' }));
@@ -2358,7 +2358,7 @@ async function hadRawi(out, name, id) {
     const box = el('div', { class: 'hv-rawi' },
       el('h3', { text: x.name }),
       el('div', { class: 'tags' }, el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.vn ? el('span', { class: 'meta', text: '(' + x.vn + ')' }) : null, x.m.map(m => el('span', { class: 'mtag', text: m })), khoeiShort(x)),
-      (x.kh || []).filter(o => o.v && o.c).slice(0, 1).map(o => el('div', { class: 'rul' }, el('span', { class: 't', text: 'السيد الخوئي' }), el('q', { text: o.c }))),
+      (x.kh || []).filter(o => o.v && o.c && o.c !== o.v).slice(0, 1).map(o => el('div', { class: 'rul' }, el('span', { class: 't', text: 'السيد الخوئي' }), el('q', { text: o.c }))),
       x.r.filter(r => !r.sec).slice(0, 4).map(r => el('div', { class: 'rul' }, el('span', { class: 't', text: d.books[r.b] ? d.books[r.b].by || d.books[r.b].title : r.b }), el('q', { text: r.c || r.w || '' }))),
       el('div', { class: 'row', style: 'margin-top:10px;gap:6px;flex-wrap:wrap' },
         el('button', { class: 'btn small primary', text: 'صفحته في راوي', onclick: () => { hadClose(); rawiFull(i); } })));
