@@ -2918,8 +2918,15 @@ function verseLines(text, loc) {
   return out;
 }
 function markRange(text, s, e, hits) {
-  const f = document.createDocumentFragment(); let i = s;
+  // the words next to each other in one mark, with the tashkeel after a word's last letter
+  const spans = [];
   for (const h of hits) {
+    let z = h.z; while (z < text.length && /[\u064b-\u065f\u0670]/.test(text[z])) z++;
+    const last = spans[spans.length - 1];
+    if (last && /^[\s،,]*$/.test(text.slice(last.z, h.a))) last.z = z; else spans.push({ a: h.a, z });
+  }
+  const f = document.createDocumentFragment(); let i = s;
+  for (const h of spans) {
     if (h.z <= i || h.a >= e) continue;
     const a = Math.max(h.a, i), z = Math.min(h.z, e);
     if (a > i) f.append(text.slice(i, a));

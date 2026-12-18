@@ -50,32 +50,36 @@ begin
   if m = 0 or (m = 1 and length(ws[1]) < 3) then return; end if;
 
   tq := public.midad_vphrase(ws);
-  for r in select x.bk, x.u from public.midad_pages x
-      where to_tsvector('simple', public.midad_vnorm(x.t)) @@ tq and (books is null or x.bk = any(books)) loop
+  -- execute: with the query written in, the planner takes the index (a cursor with a parameter read the whole table)
+  for r in execute 'select x.bk, x.u from public.midad_pages x where to_tsvector(''simple'', public.midad_vnorm(x.t)) @@ $1 and ($2 is null or x.bk = any($2))'
+      using tq, books loop
     rb := rb || r.bk; ru := ru || r.u; rx := rx || true; rs := rs || m;
     if clock_timestamp() - t0 > interval '4 seconds' then cut := true; exit; end if;
   end loop;
 
   -- the words that count in step 2: two letters or more, not the little ones like «في» and «يا»
   for i in 1 .. m loop
-    if length(ws[i]) >= 2 and not ws[i] = any(stop) then
+    -- a word that comes twice in the verse counts once
+    if length(ws[i]) >= 2 and not ws[i] = any(stop) and not ws[i] = any(coalesce(ws[1:i - 1], '{}')) then
       sig := sig || i;
       foreach f in array public.midad_vforms(ws[i]) loop fa := fa || f; fq := fq || i; end loop;
     end if;
   end loop;
-  need := coalesce(array_length(sig, 1), 0) - 1;
-  if need >= 2 and not cut then
+  -- all of them for a short verse, all but one for a longer one
+  need := coalesce(array_length(sig, 1), 0); if need > 3 then need := need - 1; end if;
+  -- only when the words in order found nothing: a verse found as typed needs no near ones
+  if need >= 3 and not cut and coalesce(array_length(rb, 1), 0) = 0 then
     csz := case when m <= 5 then 2 when m <= 8 then 3 else 4 end;
     for i in 1 .. m - csz + 1 loop
-      -- a run counts when it has at least one word of three letters or more that is not a little word
-      if exists (select 1 from unnest(ws[i:i + csz - 1]) w where length(w) >= 3 and not w = any(stop)) then
+      -- a run counts when it has two words of three letters or more that are not little words
+      if (select count(*) from unnest(ws[i:i + csz - 1]) w where length(w) >= 3 and not w = any(stop)) >= 2 then
         ch := ch || ('(' || public.midad_vphrase(ws[i:i + csz - 1])::text || ')');
       end if;
     end loop;
     if array_length(ch, 1) is not null then
       tq := array_to_string(ch, ' | ')::tsquery;
-      for r in select x.bk, x.u, x.t from public.midad_pages x
-          where to_tsvector('simple', public.midad_vnorm(x.t)) @@ tq and (books is null or x.bk = any(books)) loop
+      for r in execute 'select x.bk, x.u, x.t from public.midad_pages x where to_tsvector(''simple'', public.midad_vnorm(x.t)) @@ $1 and ($2 is null or x.bk = any($2))'
+          using tq, books loop
         if exists (select 1 from unnest(rb, ru) s(b, uu) where s.b = r.bk and s.uu = r.u) then continue; end if;
         -- the most of the verse's words found in any stretch as long as the verse and three words more
         with h as (select a.pos, ff.q from unnest(regexp_split_to_array(public.midad_vnorm(r.t), ' ')) with ordinality a(w, pos)
