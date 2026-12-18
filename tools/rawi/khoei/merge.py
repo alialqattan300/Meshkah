@@ -10,6 +10,9 @@
   from "a" (the line «N - name:») to "z" (the next entry's line, or the end of the volume), pages counted from 0.
 - "kh": al-Khoei's opinion, one item per entry of his: {"n", "v", "k", "c", "ref"}; see mufid.py.
 - A narrator the older books say nothing about takes al-Khoei's opinion as his verdict (vn says so).
+- The older tools/rawi/khoei.py (PR 49) gave pages of their own to some of his entries. Those pages keep their
+  numbers: an entry of the same heading fills its page again; a page left over points to its entry's page («to»),
+  and one that was never a man («كتب الجزء الأول», a numbered list taken for a heading) is marked «gone».
 Running it again first takes out what an earlier run added, so it can follow build.py or rerule.py.
 """
 import json, re, sys
@@ -25,7 +28,7 @@ ns = {'__file__': str(HERE / 'build.py')}
 exec(head, ns)
 norm, chain = ns['norm'], ns['chain']
 
-BOOK = {'title': 'معجم رجال الحديث للسيد الخوئي', 'by': 'السيد الخوئي', 'd': 1411}
+BOOK = {'title': 'معجم رجال الحديث للسيد الخوئي', 'by': 'السيد الخوئي', 'd': 1413}
 VERDICT = {'ثقة': 'ثقة', 'ضعيف': 'ضعيف', 'مجهول': 'مجهول', 'لم تثبت وثاقته': 'مجهول', 'ممدوح': 'ممدوح'}
 NONE = 'لم يُذكر فيه حكم'
 SOURCE = 'نصوص الكتب من مشروع OpenITI المفتوح (github.com/OpenITI)، ورأي السيد الخوئي من تلخيص الشيخ محمد الجواهري «المفيد من معجم رجال الحديث»'
@@ -33,12 +36,24 @@ NOTE = 'رأي السيد الخوئي'
 
 
 def unmerge(data):
-    """take out what an earlier run added"""
-    data['n'] = [x for x in data['n'] if not x.get('ko')]
+    """take out what an earlier run (or the older tools/rawi/khoei.py, PR 49) added. A page that held only
+    al-Khoei's entries is kept with its number, empty, for this run to fill again (shared links stay good)"""
+    while data['n'] and data['n'][-1].get('ko'):
+        data['n'].pop()
     for x in data['n']:
+        had = any(e['b'] == 'khoei' for e in x['e'])
+        old_n = [e['n'] for e in x['e'] if e['b'] == 'khoei' and e.get('n')]
+        if old_n:
+            x['_old'] = old_n
         x['e'] = [e for e in x['e'] if e['b'] != 'khoei']
+        x['r'] = [r for r in x['r'] if r['b'] != 'khoei']
         if x.pop('kh', None) is not None and x.get('vn') == NOTE:
             x['v'], x['vn'] = NONE, ''
+        if had and not x['e']:
+            x['slot'] = 1
+        if 'to' in x or x.get('gone'):  # left over by an earlier run of this script
+            x['slot'] = 1
+            x['_prev'] = {k: x.pop(k) for k in ('to', 'gone') if k in x}
     data['books'].pop('khoei', None)
 
 
@@ -128,7 +143,7 @@ def main():
                 k = min(len(c2), len(ch))
                 if c2[:k] == ch[:k]:
                     cands.append(i)
-        cands = list(dict.fromkeys(by_name.get(nn, []) + cands))
+        cands = [i for i in dict.fromkeys(by_name.get(nn, []) + cands) if not N[i].get('slot')]
         pick = None
         if len(cands) == 1:
             pick = cands[0]
@@ -148,6 +163,13 @@ def main():
         stats['located'] += 'a' in e
         kh = {'n': e['n'], **({k: o[k] for k in ('v', 'k', 'c', 'ref') if k in o} if o else {})}
         if pick is None:
+            # the page an earlier run made for this name takes it again, so its number and shared links stay the same
+            slot = next((i for k in dict.fromkeys((nn, norm(e.get('hd') or e['name']))) for i in by_name.get(k, [])
+                         if N[i].get('slot') and not N[i]['e']), None)
+            if slot is not None:
+                pick = slot
+                stats['refilled'] += 1
+        if pick is None:
             x = {'name': e['name'], 'v': NONE, 'vn': '', 'm': [], 'imams': [], 'teach': [], 'stud': [], 'r': [], 'e': [], 'id': len(N), 'ko': 1}
             N.append(x)
             added.append(x)
@@ -157,13 +179,36 @@ def main():
                 by2[tuple(ch[:2])].append(x['id'])
             pick = x['id']
             stats['new'] += 1
-        else:
+        elif not N[pick].get('slot'):
             stats['joined'] += 1
         N[pick]['e'].append(ent)
         N[pick].setdefault('kh', []).append(kh)
         stats['with opinion'] += bool(o and o.get('v'))
+    # a page of the older run that no entry fills now: it points to the page that holds its entry («to»),
+    # or, when it was never a man (a numbered list inside an entry taken for a heading), it is gone
+    holder = {e['n']: x['id'] for x in N for e in x['e'] if e['b'] == 'khoei'}
+    name_of = {e['n']: e['name'] for e in entries}
+    left = 0
     for x in N:
+        if x.get('slot') and not x['e']:
+            left += 1
+            to = None
+            for n in x.get('_old', []):
+                if n in holder and norm(name_of.get(n, '')).split()[:1] == norm(x['name']).split()[:1]:
+                    to = holder[n]
+                    break
+            x.update({'v': NONE, 'vn': '', 'r': [], 'm': [], 'imams': [], 'teach': [], 'stud': []})
+            if to is not None:
+                x['to'] = to
+            elif x.get('_prev'):
+                x.update(x['_prev'])
+            else:
+                x['gone'] = 1
+        x.pop('slot', None)
+        x.pop('_prev', None)
+        x.pop('_old', None)
         own_verdict(x)
+    stats['empty pages left'] = left
     n_e = sum(len(x['e']) for x in N)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(dict(stats), 'narrators', len(N), 'entries', n_e)

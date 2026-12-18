@@ -1532,7 +1532,7 @@ ${lines}
 }
 
 /* ================= «راوي»: narrator profiles from the rijal books ================= */
-// Data: /data/rawi.json, built by tools/rawi from the OpenITI texts of twelve rijal books.
+// Data: /data/rawi.json, built by tools/rawi from the OpenITI texts of the rijal books (معجم رجال الحديث added by tools/rawi/khoei.py).
 // Rulings, teachers and students are picked out of the texts automatically, so every ruling is
 // shown with the sentence it came from, and every book's full entry is one tap away.
 var RAWI = { data: null, loading: null, idx: null, texts: null, q: '', v: '', book: '', imam: '', shown: 0, hits: [], cur: null, ai: null };
@@ -1553,7 +1553,7 @@ function rawiLoad() {
     const order = ['رسول الله ﷺ', 'أمير المؤمنين علي (ع)', 'الإمام الحسن (ع)', 'الإمام الحسين (ع)', 'الإمام السجاد (ع)', 'الإمام الباقر (ع)', 'الإمام الصادق (ع)', 'الإمام الكاظم (ع)', 'الإمام الرضا (ع)', 'الإمام الجواد (ع)', 'الإمام الهادي (ع)', 'الإمام العسكري (ع)'];
     imams.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     for (const im of imams) $('#rawiImam').append(el('option', { value: im, text: 'من أصحاب ' + im }));
-    $('#rawiSrc').textContent = `${num(d.n.length)} راوٍ من ${num(d.n.reduce((s, x) => s + x.e.length, 0))} ترجمة. ${d.source}. الأحكام والشيوخ والتلاميذ مستخرجة آلياً من ألفاظ الكتب، فراجع النص قبل ما تعتمد عليها.`;
+    $('#rawiSrc').textContent = `${num(d.n.filter(x => x.to == null && !x.gone).length)} راوٍ من ${num(d.n.reduce((s, x) => s + x.e.length, 0))} ترجمة. ${d.source}. الأحكام والشيوخ والتلاميذ مستخرجة آلياً من ألفاظ الكتب، فراجع النص قبل ما تعتمد عليها.`;
     return d;
   }).catch(e => { RAWI.loading = null; $('#rawiStatus').textContent = 'ما قدرت أحمّل كتب الرجال. ' + errText(e); throw e; });
   return RAWI.loading;
@@ -1572,6 +1572,7 @@ function rawiSearch() {
   const hits = [];
   for (let i = 0; i < d.n.length; i++) {
     const x = d.n[i];
+    if (x.to != null || x.gone) continue;  // a page of an older build that now points to another, or was never a man
     if (RAWI.v && (RAWI.v === 'مجهول' ? !(x.v === 'مجهول' || x.v === 'لم يُذكر فيه حكم') : x.v !== RAWI.v)) continue;
     if (RAWI.book && !x.e.some(e => e.b === RAWI.book)) continue;
     if (RAWI.imam && !x.imams.includes(RAWI.imam)) continue;
@@ -1626,7 +1627,9 @@ function rawiMarked(text, words) {
 }
 
 function rawiOpen(i, push = true) {
+  if (RAWI.data.n[i] && RAWI.data.n[i].to != null) i = RAWI.data.n[i].to;
   const d = RAWI.data, x = d.n[i];
+  if (!x || x.gone) { toast('هذي الصفحة انشالت من «راوي». ابحث عن الراوي باسمه.', 5000); rawiBack(); return; }
   if (RAWI.ai) { RAWI.ai.abort(); RAWI.ai = null; }
   RAWI.cur = i;
   if (push) try { history.pushState({ rawi: i }, '', '#rawi-' + i); } catch { /* ignore */ }
@@ -1645,7 +1648,7 @@ function rawiOpen(i, push = true) {
       el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.vn ? el('span', { class: 'meta', text: '(' + x.vn + ')' }) : null,
       x.m.map(m => el('span', { class: 'mtag', text: m })),
       el('span', { class: 'meta', text: `مذكور في ${num(new Set(x.e.map(e => e.b)).size)} من كتب الرجال` })),
-    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من كلام المؤلفين عن الراوي نفسه، ويقدّم النجاشي والطوسي، ثم العلامة وابن داود وابن الغضائري، ثم الكتب المتأخرة. روايات الكشي وكتب التعليقات ما تدخل فيه. التفصيل تحت مع نص كل قول.' })));
+    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من كلام المؤلفين عن الراوي نفسه، ويقدّم النجاشي والطوسي، ثم العلامة وابن داود وابن الغضائري، ثم الكتب المتأخرة، ثم رأي السيد الخوئي في معجم رجال الحديث إذا ما حكم عليه غيره. روايات الكشي وكتب التعليقات ما تدخل فيه، ومن كلام السيد الخوئي يدخل خلاصة رأيه بس، مو اللي ينقله عن غيره. التفصيل تحت مع نص كل قول.' })));
 
   // al-Khoei's opinion, then the scholars' rulings, book by book
   const khb = khoeiBox(x); if (khb) P.append(khb);
@@ -1712,7 +1715,7 @@ function rawiOpen(i, push = true) {
 
   // others with the same name, to tell them apart
   const ch = rawiNorm(x.name).split(' ').slice(0, 3).join(' ');
-  const same = RAWI.idx.map((h, k) => k).filter(k => k !== i && RAWI.idx[k].startsWith(' ' + ch + ' ')).slice(0, 30);
+  const same = RAWI.idx.map((h, k) => k).filter(k => k !== i && d.n[k].to == null && !d.n[k].gone && RAWI.idx[k].startsWith(' ' + ch + ' ')).slice(0, 30);
   if (same.length) P.append(el('div', { class: 'rawi-sec' }, el('h4', { text: 'رواة بأسماء مشابهة' }),
     el('p', { class: 'rawi-note', text: 'قد يكون بعضهم نفس الراوي مكتوب بشكل ثاني في كتاب آخر. قارن الترجمة.' }),
     el('div', { class: 'pchips' }, same.map(k => el('button', { type: 'button', onclick: go(k) }, d.n[k].name)))));
@@ -1880,6 +1883,7 @@ function rawiFind(text) {
     if (n === 1 && q[0].length < 3) break;
     const hits = [];
     for (let i = 0; i < d.n.length; i++) {
+      if (d.n[i].to != null || d.n[i].gone) continue;
       const h = RAWI.idx[i];
       if (!q.every(t => h.includes(' ' + t))) continue;
       hits.push([h.startsWith(' ' + qs + ' ') || h.startsWith(' ' + qs) ? 2 : h.includes(' ' + qs) ? 1 : 0, d.n[i].r.length + new Set(d.n[i].e.map(e => e.b)).size * 2, i]);
@@ -2348,7 +2352,7 @@ async function hadRawi(out, name, id) {
   try { await rawiLoad(); } catch (e) { st.textContent = 'ما قدرت أحمّل كتب الرجال. ' + errText(e); return; }
   const d = RAWI.data;
   let ids = [];
-  if (id) { const ix = d.n.findIndex(n => n.id === id); if (ix >= 0) ids = [ix]; }
+  if (id) { let ix = d.n.findIndex(n => n.id === id); if (ix >= 0 && d.n[ix].to != null) ix = d.n[ix].to; if (ix >= 0 && !d.n[ix].gone) ids = [ix]; }
   const f = rawiFind(name);
   for (const i of f.ids) if (!ids.includes(i)) ids.push(i);
   if (!ids.length) { st.textContent = `ما لقيت «${name}» في كتب الرجال.`; return; }

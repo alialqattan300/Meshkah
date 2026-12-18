@@ -30,6 +30,7 @@ BOOKS = {
     'darajat': 'darajat.txt',
     'iklil': 'iklil.txt',
     'wahid': 'wahid.txt',
+    'khoei': 'khoei.txt',
 }
 
 NOISE = [
@@ -250,9 +251,42 @@ def parse_wahid():
     return ents
 
 
+def parse_khoei():
+    """معجم رجال الحديث: «### $ 12 - name:» opens an entry, «### |» a chapter. Its numbers (رجال الشيخ (58)، الحديث 461)
+    are references, so the text keeps them instead of going through clean()."""
+    ents, cur, top = [], None, ''
+    for raw in body_lines(SRC / BOOKS['khoei']):
+        s = raw.strip()
+        if not s or re.fullmatch(r'#?\s*~*\s*PageV\d+P\d+\s*', s):
+            continue
+        m = re.match(r'^###\s*\$\s*(\d+)\s*(?:ms\d+\s*)?-\s*(.*)$', s)
+        if m:
+            if cur: ents.append(cur)
+            cur = {'book': 'khoei', 'n': int(m.group(1)), 'name': '', 'section': top, 'text': m.group(2) + ' '}
+            continue
+        mh = re.match(r'^###\s*\|\|\s*(\S.*)$', s)
+        if mh:
+            top = 'باب ' + mh.group(1).strip()  # «### || أب»: the names that begin with these letters
+            continue
+        if s.startswith('###'):
+            if s.startswith('### $') and cur is not None:  # a line of the text tagged as a heading by mistake
+                cur['text'] += s[5:].strip() + ' '
+            continue
+        if cur is not None:
+            cur['text'] += s.lstrip('#~').strip() + ' '
+    if cur: ents.append(cur)
+    for e in ents:
+        t = re.sub(r'PageV\d+P\d+|NoteV\d+P\d+N\d+\s*-?|\bms\d+\b', ' ', e['text'])
+        t = re.sub(r':section:\s*', '— ', t)
+        e['text'] = re.sub(r'\s+', ' ', t).strip()
+        e['name'] = re.sub(r'\([^)]*\)', ' ', e['text'].split(':', 1)[0])
+        e['name'] = re.sub(r'\s+', ' ', e['name']).strip()
+    return ents
+
+
 def main():
     allx = []
-    custom = {'idah': parse_idah, 'maalim': parse_maalim, 'jami': parse_jami, 'tatmim': parse_tatmim, 'wahid': parse_wahid}
+    custom = {'idah': parse_idah, 'maalim': parse_maalim, 'jami': parse_jami, 'tatmim': parse_tatmim, 'wahid': parse_wahid, 'khoei': parse_khoei}
     for key in BOOKS:
         ents = custom[key]() if key in custom else parse_book(key)
         if key in NEW_BOOKS:

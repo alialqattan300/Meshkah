@@ -58,6 +58,7 @@ for k, h in enumerate(heads):
     else:
         name, after = head, ''
     name = name.strip()
+    hd = name
     # «السري بن عبد الله:» + «ابن الحارث بن العباس …: من أصحاب السجاد»: the name runs on in the first line
     if paras and not (after and after.strip()):
         m = re.match(r'^((?:\(?[\u0621-\u064A]+\)?\s*){1,10}?):\s*(.*)$', paras[0])
@@ -69,7 +70,7 @@ for k, h in enumerate(heads):
                 paras.pop(0)
     if after and after.strip():
         paras.insert(0, after.strip())
-    entries.append({'n': int(h.group(1)), 'name': name, 'vol': vol, 'page': page, 'text': '\n'.join(paras)})
+    entries.append({'n': int(h.group(1)), 'name': name, 'hd': hd, 'vol': vol, 'page': page, 'text': '\n'.join(paras)})
 
 out.write_text(json.dumps(entries, ensure_ascii=False), encoding='utf-8')
 print(len(entries), 'entries')
