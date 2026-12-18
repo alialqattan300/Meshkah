@@ -35,9 +35,9 @@ text = '\n'.join(re.sub(r'\s+', ' ', MARKS.sub(' ', p)).strip() for p in paras)
 HEAD = re.compile(r'(?:^|\s)(\d{1,5}) - (\d{1,5}) - (\d{1,5}) - ([^:\n]{2,120}?):')
 heads = list(HEAD.finditer(text))
 
-LABELS = [  # first match wins, so the stronger or more specific words come first
+LABELS = [  # first match wins, so the stronger or more specific words come first; praise alone waits for the rest
     (r'ضعيف(?!ة)|كذاب|وضاع|ملعون|غال(?![\u0621-\u064A])|لا يعتمد على|لا يمكن الاعتماد', 'ضعيف', 'jarh'),
-    (r'لم تثبت وثاقت|لم يثبت توثيق|لا دليل على وثاقت|لا يمكن (?:الحكم ب|إثبات )?وثاقت|متعارض|تعارض', 'لم تثبت وثاقته', 'majhul'),
+    (r'لم تثبت وثاقت|لم يثبت توثيق|لا دليل على (?:وثاقت|حسن)|غير موثق|ليس بثقة|غير ثقة|لا يمكن (?:الحكم ب|إثبات )?وثاقت|متعارض|تعارض', 'لم تثبت وثاقته', 'majhul'),
     (r'مجهول|مهمل', 'مجهول', 'majhul'),
     (r'لا ينبغي الشك في وثاقت|لا إشكال في وثاقت|ثقة|ثقتان|ثقات|وثاقته ثابتة|موثق|ثبتت وثاقت', 'ثقة', 'tawthiq'),
     (r'حسن|ممدوح|جليل|من الحسان|ممن يعتمد', 'ممدوح', 'madh'),
@@ -52,7 +52,7 @@ ops = {}
 for k, h in enumerate(heads):
     n = int(h.group(3))
     end = heads[k + 1].start() if k + 1 < len(heads) else len(text)
-    summ = text[h.end():end].strip()
+    summ = re.split(r'\n\s*باب ', text[h.end():end])[0].strip()  # the heading of the next letter is not his
     summ = re.sub(r'\s*"\s*[\u0621-\u064A] - [\u0621-\u064A]\s*"\s*', ' ', summ).strip()  # «" أ - ب "» letter marks
     parts = [p.strip(' .') for p in re.split(r'\s-\s|\s-$|^-\s', summ) if p.strip(' .')]
     hit = None
@@ -73,9 +73,11 @@ for k, h in enumerate(heads):
                     w = p.find(mm.group(0))
                     lo = max(0, w - 70)
                     c = ('…' if lo else '') + p[lo:lo + 160].strip() + ('…' if lo + 160 < len(p) else '')
-                hit = (lab, kind, c)
+                # praise gives way to «ثقة» or «ضعيف», and to a bare «مجهول» when the praise was only «جليل»/«حسن»
+                if not hit or (hit[1] == 'madh' and (kind in ('tawthiq', 'jarh') or (len(own.strip()) <= 16 and 'ممدوح' not in hit[2]))):
+                    hit = (lab, kind, c)
                 break
-        if hit:
+        if hit and hit[1] != 'madh':  # praise («جليل القدر») gives way to a «ثقة» or a «ضعيف» further on
             break
     if not hit:  # «متحد مع آدم بن المتوكل الثقة المتقدم 10»
         m = SAME.search(summ)

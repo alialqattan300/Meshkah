@@ -60,7 +60,7 @@ def unmerge(data):
 def own_verdict(x):
     """a narrator the older books leave without a verdict takes al-Khoei's (also used by rerule.py)"""
     if x.get('v') in (NONE, None, '') and x.get('kh'):
-        for o in x['kh']:
+        for o in sorted(x['kh'], key=lambda o: bool(o.get('ref'))):  # his own words on this man before «متحد مع…»
             if o.get('v') in VERDICT:
                 x['v'], x['vn'] = VERDICT[o['v']], NOTE
                 return
@@ -129,9 +129,10 @@ def main():
         by_name[nn].append(i)
 
     stats = defaultdict(int)
-    added = []
-    for e in entries:
-        o = op_for(e)
+
+    # the pages an entry may go to, and how well each fits: the same name counts most, then the nisbas
+    # and other words of the page's name that his entry also has
+    def candidates(e):
         nn = norm(e['name'])
         ch, rest = chain(nn)
         around = set(norm(e['text'][:500]).split()) | set(nn.split())
@@ -144,32 +145,79 @@ def main():
                 if c2[:k] == ch[:k]:
                     cands.append(i)
         cands = [i for i in dict.fromkeys(by_name.get(nn, []) + cands) if not N[i].get('slot')]
-        pick = None
-        if len(cands) == 1:
-            pick = cands[0]
-        elif cands:
-            def score(i):
-                extra = info[i][2] - set(ch) - {'بن', 'ابن', 'ابي', 'ابو'}
-                return len(extra & around) + (2 if info[i][0] == nn else 0)
-            sc = sorted(((score(i), -len(N[i]['e']), i) for i in cands), reverse=True)
-            if sc[0][0] > 0 and (len(sc) == 1 or sc[0][0] > sc[1][0]):
-                pick = sc[0][2]
-            elif sc[0][0] == 0 and len(e['text']) > 1500:
-                # a long entry of his is about the well-known man of that name, the one most books speak of
-                books = sorted(((len({b['b'] for b in N[i]['e']}), i) for i in cands), reverse=True)
-                if books[0][0] >= 5 and books[0][0] >= 2 * books[1][0]:
-                    pick = books[0][1]
+
+        def score(i):
+            extra = info[i][2] - set(ch) - {'بن', 'ابن', 'ابي', 'ابو'}
+            return len(extra & around) + (2 if info[i][0] == nn else 0)
+        return [(score(i), i) for i in cands]
+
+    def choose(e, cs, taken):
+        cs = [(s, i) for s, i in cs if i not in taken]
+        if len(cs) == 1:
+            return cs[0][1]
+        if not cs:
+            return None
+        sc = sorted(((s, -len(N[i]['e']), i) for s, i in cs), reverse=True)
+        if sc[0][0] > 0 and sc[0][0] > sc[1][0]:
+            return sc[0][2]
+        if sc[0][0] == 0 and len(e['text']) > 1500:
+            # a long entry of his is about the well-known man of that name, the one most books speak of
+            books = sorted(((len({b['b'] for b in N[i]['e']}), i) for _, i in cs), reverse=True)
+            if books[0][0] >= 5 and books[0][0] >= 2 * books[1][0]:
+                return books[0][1]
+        return None
+
+    # Every entry of his is one man. Two of them on one page would show the verdict of one man on another's
+    # page («إبراهيم بن إسماعيل» and «إبراهيم بن إسماعيل بن داود» are two men to him), so a page takes one
+    # entry: the one of its very name, or the one that fits it best. An entry he says is the same man as
+    # another («متحد مع…») may share its page. The others look again among the pages left.
+    ops_of = [op_for(e) for e in entries]
+    cs_of = [candidates(e) for e in entries]
+    pick = [None] * len(entries)
+    taken = set()
+    todo = list(range(len(entries)))
+    for _ in range(6):
+        want = defaultdict(list)
+        for j in todo:
+            i = choose(entries[j], cs_of[j], taken)
+            if i is not None:
+                want[i].append(j)
+        todo = []
+        for i, js in want.items():
+            fit = {j: dict((b, a) for a, b in cs_of[j])[i] for j in js}
+            js.sort(key=lambda j: (fit[j], len(entries[j]['text'])), reverse=True)
+            keep = js[0]
+            pick[keep] = i
+            taken.add(i)
+            for j in js[1:]:
+                c = norm(ops_of[j].get('c', '')) if ops_of[j] and ops_of[j].get('ref') else ''
+                kn = norm(entries[keep]['name'])
+                if c and len(kn.split()) >= 3 and re.search(r'(?<![ء-ي])' + re.escape(kn) + r'(?:\s+(?:الثقه|الضعيف|المجهول|الممدوح|المتعارض|الذي)(?![ء-ي])|\s*$)', c):
+                    pick[j] = i
+                    stats['same man'] += 1
+                else:
+                    todo.append(j)
+        if not todo:
+            break
+    stats['moved off a shared page'] = sum(1 for j in range(len(entries)) if pick[j] is None and choose(entries[j], cs_of[j], set()) is not None)
+
+    added = []
+    for j, e in enumerate(entries):
+        o = ops_of[j]
+        nn = norm(e['name'])
+        ch, _ = chain(nn)
+        p = pick[j]
         ent = {'b': 'khoei', 'n': e['n'], 's': f"ج {e['vol']} ص {e['page']}", 'vol': e['vol'], 'a': e.get('a'), 'z': e['z'], 't': ''}
         stats['located'] += 'a' in e
         kh = {'n': e['n'], **({k: o[k] for k in ('v', 'k', 'c', 'ref') if k in o} if o else {})}
-        if pick is None:
+        if p is None:
             # the page an earlier run made for this name takes it again, so its number and shared links stay the same
             slot = next((i for k in dict.fromkeys((nn, norm(e.get('hd') or e['name']))) for i in by_name.get(k, [])
                          if N[i].get('slot') and not N[i]['e']), None)
             if slot is not None:
-                pick = slot
+                p = slot
                 stats['refilled'] += 1
-        if pick is None:
+        if p is None:
             x = {'name': e['name'], 'v': NONE, 'vn': '', 'm': [], 'imams': [], 'teach': [], 'stud': [], 'r': [], 'e': [], 'id': len(N), 'ko': 1}
             N.append(x)
             added.append(x)
@@ -177,12 +225,12 @@ def main():
             by_name[nn].append(x['id'])
             if len(ch) >= 2:
                 by2[tuple(ch[:2])].append(x['id'])
-            pick = x['id']
+            p = x['id']
             stats['new'] += 1
-        elif not N[pick].get('slot'):
+        elif not N[p].get('slot'):
             stats['joined'] += 1
-        N[pick]['e'].append(ent)
-        N[pick].setdefault('kh', []).append(kh)
+        N[p]['e'].append(ent)
+        N[p].setdefault('kh', []).append(kh)
         stats['with opinion'] += bool(o and o.get('v'))
     # a page of the older run that no entry fills now: it points to the page that holds its entry («to»),
     # or, when it was never a man (a numbered list inside an entry taken for a heading), it is gone
