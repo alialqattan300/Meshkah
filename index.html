@@ -4893,6 +4893,25 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#guide
 
 /* ================= boot ================= */
 const AUTH_ERR = m => /invalid login/i.test(m) ? 'الإيميل أو كلمة السر غلط. تأكد إنه نفس الإيميل اللي سجلت فيه.' : /already registered|already been registered/i.test(m) ? 'هالإيميل عنده حساب. اضغط «دخول».' : /password/i.test(m) ? 'كلمة السر لازم تكون ٦ حروف أو أكثر.' : /email/i.test(m) && /confirm/i.test(m) ? 'لازم تأكد إيميلك أول. شوف بريدك.' : /security purposes|after \d+ seconds/i.test(m) ? 'انتظر ' + ((m.match(/(\d+) seconds/) || [])[1] ? m.match(/(\d+) seconds/)[1] + ' ثانية' : 'دقيقة') + ' وجرّب مرة ثانية.' : /rate|too many/i.test(m) ? 'محاولات وايد. انتظر شوي وجرّب.' : 'صار خطأ: ' + m;
+// Common misspellings of big mail providers, and domains that never take real mail.
+const MAIL_TYPOS = { 'gmail.com': ['gmial.com','gmai.com','gamil.com','gmaill.com','gmail.co','gmail.cm','gmail.con','gmal.com','gnail.com','gmail.om','gmaul.com','gmil.com','gimal.com'], 'hotmail.com': ['hotmial.com','hotmai.com','hotmal.com','hotmail.co','hotmail.con','hotnail.com','hotmil.com'], 'outlook.com': ['outlok.com','outloo.com','outlook.co','outlook.con','outllok.com'], 'yahoo.com': ['yaho.com','yahoo.co','yahoo.con','yhoo.com','yahooo.com'], 'icloud.com': ['iclod.com','icloud.co','icloud.con','icould.com','iclould.com'], 'live.com': ['live.co','live.con','liv.com'] };
+const BLOCKED_DOMAINS = /^(example\.(com|org|net)|test\.com|test|invalid|localhost|mailinator\.com|.+\.(test|invalid|example|localhost))$/;
+function emailTypoFix(email) {
+  const [user, dom] = email.split('@');
+  for (const [right, wrongs] of Object.entries(MAIL_TYPOS)) if (wrongs.includes(dom)) return user + '@' + right;
+  return null;
+}
+// Asks the server whether the domain has mail records. Any failure lets the sign-up go on.
+async function emailCanReceive(email) {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch('/api/email-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }), signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) return true;
+    const j = await r.json();
+    return j.ok !== false;
+  } catch { return true; }
+}
 function authMode(m, keepStatus) {
   const up = m === 'up', f = $('#authForm');
   f.dataset.mode = m;
@@ -4920,6 +4939,17 @@ async function authSubmit() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('اكتب إيميلك صح، مثل name@example.com');
   if (password.length < 6) return bad('كلمة السر لازم تكون ٦ حروف أو أكثر.');
   if (kind === 'up' && password !== $('#authPass2').value) return bad('كلمتين السر مو نفس الشي. اكتبهم مرة ثانية.');
+  if (kind === 'up') {
+    // A confirmation mail to a wrong address bounces, and too many bounces make Supabase stop sending.
+    const fix = emailTypoFix(email);
+    if (fix) return bad('تقصد ' + fix + '؟ صحّح الإيميل وجرّب مرة ثانية.');
+    if (BLOCKED_DOMAINS.test(email.split('@')[1])) return bad('هذا إيميل تجريبي. اكتب إيميلك الحقيقي.');
+    st.textContent = 'يتأكد من الإيميل…';
+    $('#authGo').disabled = true;
+    const okMail = await emailCanReceive(email);
+    $('#authGo').disabled = false;
+    if (!okMail) return bad('هالإيميل ما يستقبل رسائل. تأكد من الكتابة، خصوصاً اللي بعد @');
+  }
   st.textContent = kind === 'up' ? 'يسوي الحساب…' : 'يدخل…';
   $('#authGo').disabled = true;
   const { data, error } = kind === 'up'
