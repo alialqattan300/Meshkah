@@ -7,6 +7,7 @@
 <meta name="description" content="مكتبة قراءة مشتركة: بحث، تظليل، تلخيص واختبارات.">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1d5c57">
+<script>try { const t = localStorage.getItem('meshkah.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* ignore */ }</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مشكاة">
@@ -84,6 +85,28 @@ button { cursor: pointer; }
 .brand h1 { font-family: var(--f-display); font-weight: 600; font-size: 40px; line-height: 1.1; margin: 0; color: var(--accent); letter-spacing: 0; }
 .brand p { margin: 4px 0 0; color: var(--muted); max-width: 46ch; text-wrap: balance; }
 .lib-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lib-head { position: relative; padding-inline-end: 52px; }
+.menu-btn { position: absolute; inset-inline-end: 0; top: 0; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.menu-btn .icon { width: 22px; height: 22px; }
+.menu-veil { position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 60; }
+.menu-panel { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(360px, 92vw); background: var(--paper); border-inline-start: 1px solid var(--line); z-index: 61; overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 18px max(20px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 18px; box-shadow: 0 0 40px rgb(0 0 0 / .25); }
+.mp-head { display: flex; align-items: center; justify-content: space-between; }
+.mp-head h2 { margin: 0; font-size: 20px; }
+.mp-sec { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.mp-sec h3 { margin: 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+.mp-sec .who { overflow-wrap: anywhere; }
+.mp-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-col { display: flex; flex-direction: column; gap: 8px; }
+.mp-col:not(:has(.btn:not([hidden]))) { display: none; }
+.mp-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button, .seg output { min-height: 36px; min-width: 44px; padding: 0 12px; border: 0; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; display: grid; place-items: center; cursor: pointer; }
+.seg button + button, .seg output + button, .seg button + output { border-inline-start: 1px solid var(--line); }
+.seg button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+.drop:not(.over) { display: none; }
+.drop.over { position: fixed; inset: 12px; z-index: 70; justify-content: center; font-size: 18px; background: var(--paper); }
 #fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
@@ -555,26 +578,68 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <h1>مشكاة</h1>
           <p>اقرأ الكتب، ظلّل العبارات، وخلّ Claude يلخص لك ويختبرك. يرجعك لمكانك في كل كتاب.</p>
         </div>
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="القائمة والإعدادات" aria-expanded="false" aria-controls="menuPanel">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <div class="lib-tools">
-          <span class="who" id="who"></span>
-          <button class="btn ghost small" id="guideBtn" type="button">طريقة الاستخدام</button>
-          <button class="btn ghost small" id="signOutBtn" type="button">خروج</button>
-          <span class="sync" id="sync">يجهّز الحفظ…</span>
           <label class="btn primary" for="fileInput" id="addBtn">
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             أضف كتاب
           </label>
-          <button class="btn" id="convAllBtn" type="button" hidden>حوّل كل الكتب لنص مشكّل</button>
-          <button class="btn" id="biharBtn" type="button" hidden>كمّل بحار الأنوار</button>
-          <button class="btn" id="classicsBtn" type="button" hidden>أضف كتب الحديث</button>
-          <button class="btn" id="hadIdxBtn" type="button" hidden>جهّز البحث في الأحاديث</button>
-          <button class="btn" id="hadFindBtn" type="button">ابحث في الأحاديث بموضوع أو عبارة</button>
+          <button class="btn" id="hadFindBtn" type="button">ابحث في الأحاديث</button>
           <input id="fileInput" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple>
         </div>
       </header>
 
+      <!-- الحساب وأدوات المكتبة والإعدادات: مخفية ورا زر القائمة -->
+      <div class="menu-veil" id="menuVeil" hidden></div>
+      <aside class="menu-panel" id="menuPanel" hidden aria-label="القائمة والإعدادات">
+        <div class="mp-head">
+          <h2>القائمة</h2>
+          <button class="btn ghost small" id="menuClose" type="button" aria-label="سكّر القائمة">✕</button>
+        </div>
+        <section class="mp-sec">
+          <h3>الحساب</h3>
+          <span class="who" id="who"></span>
+          <span class="sync" id="sync">يجهّز الحفظ…</span>
+          <div class="mp-row">
+            <button class="btn ghost small" id="guideBtn" type="button">طريقة الاستخدام</button>
+            <button class="btn ghost small" id="signOutBtn" type="button">خروج</button>
+          </div>
+        </section>
+        <section class="mp-sec" id="mpTools">
+          <h3>أدوات المكتبة</h3>
+          <div class="mp-col">
+            <button class="btn" id="convAllBtn" type="button" hidden>حوّل كل الكتب لنص مشكّل</button>
+            <button class="btn" id="biharBtn" type="button" hidden>كمّل بحار الأنوار</button>
+            <button class="btn" id="classicsBtn" type="button" hidden>أضف كتب الحديث</button>
+            <button class="btn" id="hadIdxBtn" type="button" hidden>جهّز البحث في الأحاديث</button>
+          </div>
+          <p class="hint">تقدر تسحب ملف PDF أو EPUB لأي مكان في المكتبة وينضاف.</p>
+        </section>
+        <section class="mp-sec">
+          <h3>الإعدادات</h3>
+          <div class="mp-set">
+            <span>المظهر</span>
+            <div class="seg" id="themeSeg" role="radiogroup" aria-label="المظهر">
+              <button type="button" role="radio" data-theme-v="auto">تلقائي</button>
+              <button type="button" role="radio" data-theme-v="light">فاتح</button>
+              <button type="button" role="radio" data-theme-v="dark">داكن</button>
+            </div>
+          </div>
+          <div class="mp-set">
+            <span>حجم خط القراءة</span>
+            <div class="seg">
+              <button type="button" id="setFsDown" aria-label="صغّر الخط">−</button>
+              <output id="setFsVal">١٠٠٪</output>
+              <button type="button" id="setFsUp" aria-label="كبّر الخط">+</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+
       <div class="drop" id="drop" hidden>
-        <span>اسحب ملف PDF أو EPUB هني، أو استخدم زر «أضف كتاب».</span>
+        <span>فلّت الملف هني ويتضاف للمكتبة.</span>
         <span class="hint" id="dropHint"></span>
       </div>
 
@@ -893,7 +958,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
   </header>
   <div class="gd-body">
     <h2 class="gd-h" id="guideH">هلا فيك في مشكاة</h2>
-    <p class="gd-sub">هذي طريقة استخدام مشكاة باختصار. تقدر ترجع لها أي وقت من زر «طريقة الاستخدام» فوق في المكتبة.</p>
+    <p class="gd-sub">هذي طريقة استخدام مشكاة باختصار. تقدر ترجع لها أي وقت من زر القائمة (☰) فوق في المكتبة، وبعدين «طريقة الاستخدام».</p>
     <div class="gd-vid" id="guideVidBox">
       <video id="guideVid" controls playsinline preload="metadata" poster="/media/meshkah-guide.jpg">
         <source src="/media/meshkah-guide.mp4" type="video/mp4">
@@ -5230,6 +5295,32 @@ function maybeShowGuide(user) {
   vid.addEventListener('error', noVideo);
 })();
 $('#guideBtn').addEventListener('click', openGuide);
+
+/* ================= القائمة: الحساب وأدوات المكتبة والإعدادات ================= */
+function menuOpen(on) {
+  $('#menuPanel').hidden = !on; $('#menuVeil').hidden = !on;
+  $('#menuBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on) { showSettings(); $('#menuClose').focus(); } else $('#menuBtn').focus();
+}
+$('#menuBtn').addEventListener('click', () => menuOpen($('#menuPanel').hidden));
+$('#menuClose').addEventListener('click', () => menuOpen(false));
+$('#menuVeil').addEventListener('click', () => menuOpen(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#menuPanel').hidden) menuOpen(false); });
+// الأزرار اللي تفتح شي ثاني تسكّر القائمة وراها
+['#guideBtn', '#convAllBtn', '#biharBtn', '#classicsBtn', '#hadIdxBtn'].forEach(id => $(id).addEventListener('click', () => { if (!$('#menuPanel').hidden) menuOpen(false); }));
+function setTheme(v) {
+  if (v === 'light' || v === 'dark') document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('meshkah.theme', v); } catch { /* ignore */ }
+  showSettings();
+}
+function showSettings() {
+  let t = 'auto'; try { t = localStorage.getItem('meshkah.theme') || 'auto'; } catch { /* ignore */ }
+  $('#themeSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.themeV === t ? 'true' : 'false'));
+  $('#setFsVal').textContent = num(Math.round(S.fs * 100)) + '٪';
+}
+$('#themeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTheme(b.dataset.themeV); });
+$('#setFsDown').addEventListener('click', () => { setSize(S.fs - 0.1, true); showSettings(); });
+$('#setFsUp').addEventListener('click', () => { setSize(S.fs + 0.1, true); showSettings(); });
 if (location.hash === '#guide') openGuide(); // رابط مباشر لصفحة الشرح
 $('#guideSkip').addEventListener('click', closeGuide);
 $('#guideDone').addEventListener('click', closeGuide);
