@@ -1529,7 +1529,7 @@ ${lines}
 }
 
 /* ================= «راوي»: narrator profiles from the rijal books ================= */
-// Data: /data/rawi.json, built by tools/rawi from the OpenITI texts of twelve rijal books.
+// Data: /data/rawi.json, built by tools/rawi from the OpenITI texts of the rijal books (معجم رجال الحديث added by tools/rawi/khoei.py).
 // Rulings, teachers and students are picked out of the texts automatically, so every ruling is
 // shown with the sentence it came from, and every book's full entry is one tap away.
 var RAWI = { data: null, loading: null, idx: null, texts: null, q: '', v: '', book: '', imam: '', shown: 0, hits: [], cur: null, ai: null };
@@ -1642,7 +1642,7 @@ function rawiOpen(i, push = true) {
       el('span', { class: 'vb', 'data-v': x.v, text: x.v }), x.vn ? el('span', { class: 'meta', text: '(' + x.vn + ')' }) : null,
       x.m.map(m => el('span', { class: 'mtag', text: m })),
       el('span', { class: 'meta', text: `مذكور في ${num(new Set(x.e.map(e => e.b)).size)} من كتب الرجال` })),
-    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من كلام المؤلفين عن الراوي نفسه، ويقدّم النجاشي والطوسي، ثم العلامة وابن داود وابن الغضائري، ثم الكتب المتأخرة. روايات الكشي وكتب التعليقات ما تدخل فيه. التفصيل تحت مع نص كل قول.' })));
+    el('p', { class: 'rawi-note', text: 'الحكم العام مستخرج آلياً من كلام المؤلفين عن الراوي نفسه، ويقدّم النجاشي والطوسي، ثم العلامة وابن داود وابن الغضائري، ثم الكتب المتأخرة، ثم رأي السيد الخوئي في معجم رجال الحديث إذا ما حكم عليه غيره. روايات الكشي وكتب التعليقات ما تدخل فيه، ومن كلام السيد الخوئي يدخل خلاصة رأيه بس، مو اللي ينقله عن غيره. التفصيل تحت مع نص كل قول.' })));
 
   // the scholars' rulings, book by book
   const rs = el('div', { class: 'rawi-sec' }, el('h4', { text: 'أقوال علماء الرجال فيه' }));
