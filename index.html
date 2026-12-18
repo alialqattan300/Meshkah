@@ -1793,7 +1793,7 @@ function khoeiBox(x, small) {
   return box;
 }
 function khoeiShort(x) {
-  const o = x.kh && x.kh.find(k => k.v);
+  const o = x.kh && (x.kh.find(k => k.v && !k.ref) || x.kh.find(k => k.v));
   return o ? el('span', { class: 'vb kh', 'data-v': KH_V[o.v] || o.v, title: 'رأي السيد الخوئي', text: 'الخوئي: ' + o.v }) : null;
 }
 
