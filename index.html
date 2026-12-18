@@ -130,6 +130,14 @@ button { cursor: pointer; }
 .cat-tag { align-self: flex-start; display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); }
 .poetry { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .poetry h2 { font-family: var(--f-display); font-weight: 600; font-size: 22px; margin: 0; color: var(--accent); }
+.vs { display: flex; flex-direction: column; gap: 10px; }
+.vs .row input { flex: 1 1 14em; font-family: var(--f-read); font-size: 18px; }
+.vs-sep { border-top: 1px solid var(--line); padding-top: 14px; }
+.vs-part { margin: 6px 0 2px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.vs-hit .vs-lines { margin-top: 6px; font-family: var(--f-read); font-size: 17px; line-height: 2; color: var(--ink); }
+.vs-hit .vs-lines .ctx { color: var(--muted); font-size: 15px; }
+.vs-hit .vs-lines .bayt { margin: 0; }
+.vs-hit .near { margin-inline-start: 6px; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); }
 .poetry textarea { font-family: var(--f-read); font-size: 18px; line-height: 2; min-height: 110px; }
 .pm-sum { border-radius: 12px; background: var(--accent-soft); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .pm-sum b { font-size: 18px; }
@@ -544,7 +552,17 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <div class="cats" id="catBar" role="group" aria-label="الأقسام"></div>
       <div class="cat-tools" id="catTools" hidden></div>
       <section class="poetry" id="poetry" hidden aria-labelledby="poetryH">
-        <div>
+        <div class="vs" id="verseFind">
+          <h2 id="verseH">ابحث عن بيت</h2>
+          <p class="hint">اكتب البيت أو أي جزء منه، من الصدر أو العجز أو بينهم، ويطلع لك الكتاب والصفحة والبيت. يدوّر في الدواوين أول وبعدين في باقي كتب المكتبة. ما يفرق معه التشكيل ولا الهمزات، ويتحمل كلمة غلط أو ناقصة، ويقرا چ وگ بالشعبي مثل ك وق.</p>
+          <form class="row" id="verseForm">
+            <input type="search" id="verseQ" dir="rtl" placeholder="مثلاً: خيار إذا عدوا وثامنهم كلب" aria-label="البيت أو جزء منه">
+            <button class="btn primary" type="submit">دوّر</button>
+          </form>
+          <p class="status" id="verseStatus" role="status"></p>
+          <div id="verseOut"></div>
+        </div>
+        <div class="vs-sep">
           <h2 id="poetryH">ميزان الشعر</h2>
           <p class="hint">اكتب بيت أو أكثر، فصيح أو شعبي. كل بيت في سطر، وافصل بين الشطرين بـ * أو ... أو حطهم في سطرين. يطلع لك البحر والتفعيلات والتقطيع. أو سجّل القصيدة بصوتك بلحنها (دقيقة بالأكثر)، ويتقطّع البيت على اللحن: الحرف اللي تمدّه بصوتك ينحسب مد.</p>
         </div>
@@ -2838,6 +2856,147 @@ function bksShow() {
   }
   if (BKS.rows.length && BKS.rows.length < BKS.total) out.append(el('button', { class: 'btn', disabled: BKS.busy, text: BKS.busy ? 'يحمّل…' : 'اعرض المزيد', onclick: () => bksRun(BKS.rows.length) }));
 }
+/* ================= بحث الأبيات: a verse, or part of it, → the book, page and verse ================= */
+// Searches every page of the library's text books (midad_pages) with midad_verse_find (tools/verse/verse.sql):
+// the words in order first, then pages that have all the verse's words but one, close together.
+// The books of the poetry section come first.
+const VFOLK = { 'چ': 'ك', 'گ': 'ق', 'ڤ': 'ف', 'پ': 'ب', 'ژ': 'ز', 'ک': 'ك', 'ی': 'ي', 'ۀ': 'ه', 'ە': 'ه', 'ڨ': 'ق' };
+// folk and Persian letters as the Arabic ones; one letter for one, so the places in the text stay the same
+const vfold = s => String(s || '').replace(/[چگڤپژکیۀەڨ]/g, c => VFOLK[c]);
+function vForms(w) { // the forms a typed word takes in the books (as midad_vforms in the database)
+  if (w.length < 2) return new Set([w]);
+  const b = [w], o = new Set();
+  if (w.length >= 4 && /^[وف]/.test(w)) b.push(w.slice(1));
+  for (const x of b) {
+    for (const p of ['', 'و', 'ف', 'ب', 'ل', 'ك']) o.add(p + x);
+    if (x.startsWith('ال') && x.length > 3) for (const p of ['لل', 'ولل', 'فلل']) o.add(p + x.slice(2));
+  }
+  return o;
+}
+// where the verse is in a page's text: {a, z, exact, hits} (hits: the matched words, for <mark>), or null
+function verseLocate(text, q) {
+  const qw = tokenize(vfold(q)).map(t => t.w).slice(0, 16); if (!qw.length) return null;
+  const toks = tokenize(vfold(text)), forms = qw.map(vForms), n = qw.length;
+  for (let i = 0; i + n <= toks.length; i++) {
+    let k = 0; while (k < n && forms[k].has(toks[i + k].w)) k++;
+    if (k === n) return { a: toks[i].a, z: toks[i + n - 1].z, exact: true, hits: toks.slice(i, i + n) };
+  }
+  let best = null;
+  for (let i = 0; i < toks.length; i++) {
+    if (!forms.some(f => f.has(toks[i].w))) continue;
+    const got = new Set(), hits = [];
+    for (let j = i; j < Math.min(toks.length, i + n + 3); j++) {
+      const k = forms.findIndex((f, x) => !got.has(x) && f.has(toks[j].w));
+      if (k >= 0) { got.add(k); hits.push(toks[j]); }
+    }
+    if (!best || got.size > best.n) best = { n: got.size, hits };
+  }
+  if (!best || best.n < Math.max(2, n - 1) && best.n < n) return null;
+  return { a: best.hits[0].a, z: best.hits[best.hits.length - 1].z, exact: false, hits: best.hits };
+}
+// the lines to show: the verse's line(s), with the line before and after it in grey; a long line of prose
+// is cut to the words around the verse
+function verseLines(text, loc) {
+  const ls = text.lastIndexOf('\n', loc.a - 1) + 1; let le = text.indexOf('\n', loc.z); if (le < 0) le = text.length;
+  if (le - ls > 400) {
+    let s = Math.max(ls, loc.a - 120), e = Math.min(le, loc.z + 160);
+    if (s > ls) s = text.indexOf(' ', s) + 1 || s; if (e < le) e = Math.max(loc.z, text.lastIndexOf(' ', e));
+    return [{ s, e, ctx: false, pre: s > ls, post: e < le }];
+  }
+  const out = [], add = (s, e, ctx) => {
+    for (let i = s; i < e;) {
+      let j = text.indexOf('\n', i); if (j < 0 || j > e) j = e;
+      if (/\p{L}/u.test(text.slice(i, j)) && j - i <= 400) out.push({ s: i, e: j, ctx });
+      i = j + 1;
+    }
+  };
+  const ps = ls > 0 ? text.lastIndexOf('\n', ls - 2) + 1 : ls;
+  let ne = le < text.length ? text.indexOf('\n', le + 1) : -1; if (ne < 0) ne = text.length;
+  if (ps < ls) add(ps, ls - 1, true);
+  add(ls, le, false);
+  if (le < ne) add(le + 1, ne, true);
+  return out;
+}
+function markRange(text, s, e, hits) {
+  // the words next to each other in one mark, with the tashkeel after a word's last letter
+  const spans = [];
+  for (const h of hits) {
+    let z = h.z; while (z < text.length && /[\u064b-\u065f\u0670]/.test(text[z])) z++;
+    const last = spans[spans.length - 1];
+    if (last && /^[\s،,]*$/.test(text.slice(last.z, h.a))) last.z = z; else spans.push({ a: h.a, z });
+  }
+  const f = document.createDocumentFragment(); let i = s;
+  for (const h of spans) {
+    if (h.z <= i || h.a >= e) continue;
+    const a = Math.max(h.a, i), z = Math.min(h.z, e);
+    if (a > i) f.append(text.slice(i, a));
+    f.append(el('mark', { text: text.slice(a, z) })); i = z;
+  }
+  if (i < e) f.append(text.slice(i, e));
+  return f;
+}
+// one line: a verse («صدر % عجز %», «صدر ||| عجز», «صدر * عجز») as صدر and عجز, anything else as it is
+function verseLineEl(text, ln, hits) {
+  const seg = text.slice(ln.s, ln.e), parts = [], re = /\s*(?:%+|\|\|\||\*(?:\s*\*)*)\s*/g; let p = 0, m;
+  while ((m = re.exec(seg))) { if (m.index > p) parts.push([ln.s + p, ln.s + m.index]); p = m.index + m[0].length; }
+  if (p < seg.length) parts.push([ln.s + p, ln.e]);
+  const halves = parts.filter(([a, z]) => /\p{L}/u.test(text.slice(a, z)));
+  const cls = ln.ctx ? 'ctx' : '';
+  if (halves.length >= 2 && !ln.pre && !ln.post)
+    return el('div', { class: 'bayt ' + cls }, el('span', { class: 'sadr' }, markRange(text, ...halves[0], hits)), ' ',
+      el('span', { class: 'ajz' }, halves.slice(1).map(h => markRange(text, ...h, hits))));
+  return el('div', { class: cls }, ln.pre ? '… ' : '', halves.length ? markRange(text, halves[0][0], halves[halves.length - 1][1], hits) : seg, ln.post ? ' …' : '');
+}
+var VS = { q: '', rows: [], total: 0, nb: 0, part: false, seq: 0, busy: false, err: '' };
+const verseNorm = q => norm(vfold(q));
+async function verseRun(off) {
+  const q = $('#verseQ').value.trim(), seq = ++VS.seq;
+  if (!off) { VS.rows = []; VS.total = VS.nb = 0; VS.part = false; VS.q = q; }
+  VS.err = '';
+  if (!verseNorm(q)) { VS.busy = false; VS.err = 'اكتب البيت أو كلمات منه.'; verseShow(); return; }
+  if (verseNorm(q).split(' ').length === 1 && verseNorm(q).length < 3) { VS.err = 'اكتب كلمتين أو أكثر من البيت.'; verseShow(); return; }
+  VS.busy = true; verseShow();
+  try {
+    const pri = [...S.books.values()].filter(b => catOf(b) === 'شعر').map(b => b.id);
+    const { data, error } = await sb.rpc('midad_verse_find', { q: VS.q, books: null, pri, lim: 20, off });
+    if (error) throw error;
+    if (seq !== VS.seq) return;
+    VS.rows = VS.rows.concat(data || []);
+    if (data && data.length) { VS.total = Number(data[0].total); VS.nb = Number(data[0].nb); VS.part = !!data[0].part; }
+  } catch (e) { if (seq === VS.seq) VS.err = errText(e); }
+  finally { if (seq === VS.seq) { VS.busy = false; verseShow(); } }
+}
+function verseShow() {
+  const st = $('#verseStatus'), out = $('#verseOut');
+  out.textContent = ''; st.className = VS.err ? 'status err' : 'status';
+  if (VS.err) { st.textContent = VS.err; return; }
+  if (VS.busy && !VS.rows.length) { st.textContent = 'يدوّر عن البيت في الكتب…'; return; }
+  if (!VS.q) { st.textContent = ''; return; }
+  const exact = VS.rows.filter(r => r.exact).length;
+  st.textContent = !VS.total ? 'ما لقيت البيت. تأكد من الكلمات، أو اكتب جزء أقصر منه.'
+    : `لقيته في ${VS.part ? 'أكثر من ' : ''}${num(VS.total)} صفحة من ${num(VS.nb)} كتاب.` + (VS.rows.length && !exact ? ' ما لقيته بنفس الكلمات بالضبط، فهذي أقرب الأبيات له.' : '');
+  const pri = new Set([...S.books.values()].filter(b => catOf(b) === 'شعر').map(b => b.id));
+  let part = '';
+  for (const r of VS.rows) {
+    const b = S.books.get(r.bk); if (!b) continue;
+    const p = !r.exact ? 'قريب منه، فيه كلمة مختلفة أو ناقصة' : pri.has(r.bk) ? 'في كتب الشعر' : 'في كتب ثانية';
+    if (p !== part) { part = p; out.append(el('h3', { class: 'vs-part', text: p })); }
+    const loc = verseLocate(r.t, VS.q), lines = el('div', { class: 'vs-lines' });
+    if (loc) for (const ln of verseLines(r.t, loc)) lines.append(verseLineEl(r.t, ln, loc.hits));
+    out.append(el('button', { class: 'hv-src vs-hit', type: 'button', title: 'افتح الصفحة', onclick: () => verseOpen(r, VS.q) },
+      el('span', { class: 't', text: baseOf(b) ? baseOf(b).title : b.title }), el('span', { class: 'c', text: `ص${hadNum(r.p)}` }),
+      r.exact ? null : el('span', { class: 'near', text: 'قريب' }), lines));
+  }
+  if (VS.rows.length && VS.rows.length < VS.total) out.append(el('button', { class: 'btn', type: 'button', disabled: VS.busy, text: VS.busy ? 'يحمّل…' : 'اعرض المزيد', onclick: () => verseRun(VS.rows.length) }));
+}
+// open the book at the page, with the verse selected
+async function verseOpen(r, q) {
+  await openBook(r.bk, { u: r.u, f: 0 });
+  const c = S.cur; if (!c || c.b.id !== r.bk) return;
+  try { const text = await c.R.getText(r.u), loc = verseLocate(text, q); if (loc) c.R.jump(r.u, loc.a, loc.z, text.length); } catch { /* the page is open anyway */ }
+}
+$('#verseForm').addEventListener('submit', e => { e.preventDefault(); verseRun(0); });
+
 // admin: put a new text book into the search, page by page
 async function bksIndex(id, blob) {
   if (!Meta.canAdd || BKS_SKIP.test(id)) return;
