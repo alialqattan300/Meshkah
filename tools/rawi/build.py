@@ -335,6 +335,9 @@ def kh_nz(s):
 KH_LEAD = (r'(?:وكيف\s+كان|والمتحصل|فالمتحصل|المتحصل|فتحصل|والحاصل|فالحاصل|فالنتيجه|والنتيجه|فالصحيح|والصحيح|وعليه|'
            r'وعلي\s+ذلك|وعلي\s+هذا|اذن|اذا|فالظاهر|والظاهر|الظاهر|ثم|نعم|وبذلك|فلا\s+بد|فلابد|وعلي\s+كل\s+تقدير|'
            r'وعلي\s+كل\s+حال|وعلي\s+اي\s+حال|علي\s+كل\s+تقدير|مما\s+ذكرناه|مما\s+ذكرنا)?')
+KH_LEAD1 = (r'(?:وكيف\s+كان|والمتحصل|فالمتحصل|فتحصل|والحاصل|فالنتيجه|والنتيجه|فالصحيح|وعليه|وعلي\s+ذلك|وعلي\s+هذا|اذن|'
+            r'وعلي\s+كل\s+تقدير|وعلي\s+كل\s+حال|وعلي\s+اي\s+حال|علي\s+كل\s+تقدير)')
+KH_LEAD2 = r'^\W*' + KH_LEAD1 + r'\s*[،,]?\s*(?:ف|و)?هو\s+'
 KH_HEAD = (r'^\W*(?:' + KH_LEAD + r'\s*[،,]?\s*)?(?:(?:من|مما)\s+\S+\s+(?:ذكرناه|ذكرنا|تقدم)\s*[:،,]?\s*)?(?:ان\s+)?'
            r'(?:فالرجل|والرجل|الرجل|ان\s+الرجل)\s+(?:علي\s+كل\s+تقدير\s*[،,]?\s*)?')
 KH_RULES = [(re.compile(rx), lab, kind) for rx, lab, kind in [
@@ -345,28 +348,47 @@ KH_RULES = [(re.compile(rx), lab, kind) for rx, lab, kind in [
     (KH_HEAD + r'(?:لم\s+تثبت\s+وثاقته|غير\s+ثابت\s+الوثاقه)', 'لم تثبت وثاقته', 'majhul'),
     (KH_HEAD + r'مجهول' + KZ, 'مجهول', 'majhul'),
     (KH_HEAD + r'ضعيف' + KZ, 'ضعيف', 'jarh'),
+    # «وكيف كان فهو مجهول الحال»: «هو» after one of his concluding words
+    (KH_LEAD2 + r'(?:ثقه|من\s+الثقات)' + KZ, 'ثقة', 'tawthiq'),
+    (KH_LEAD2 + r'ممدوح' + KZ, 'ممدوح', 'madh'),
+    (KH_LEAD2 + r'(?:لم\s+تثبت\s+وثاقته|غير\s+ثابت\s+الوثاقه)', 'لم تثبت وثاقته', 'majhul'),
+    (KH_LEAD2 + r'مجهول' + KZ, 'مجهول', 'majhul'),
+    (KH_LEAD2 + r'ضعيف' + KZ, 'ضعيف', 'jarh'),
+    (r'^\W*' + KH_LEAD1 + r'\s*[،,]?\s*فلم\s+تثبت\s+وثاقته', 'لم تثبت وثاقته', 'majhul'),
+    (r'^\W*(?:' + KH_LEAD1 + r'\s*[،,]?\s*)?(?:فلا|لا)\s+يمكن(?:نا)?\s+الحكم\s+بوثاقته', 'لم تثبت وثاقته', 'majhul'),
+    (r'(?:^|فالنتيجه\s+ان\s+الرجل\s+|ممن\s+)(?:فلا|لا)\s+(?:ينبغي\s+)?(?:التوقف|الاشكال|الريب|الشك|كلام\s+ولا\s+اشكال)\s+في\s+وثاقته', 'ثقة', 'tawthiq'),
+    (r'^\W*(?:ف|و)?(?:لا|فلا)\s+اشكال\s+في\s+وثاقته', 'ثقة', 'tawthiq'),
     # the opening of his entry for النجاشي's teachers
-    (r'^\W*(?:وهو\s+)?ثقه\s*[،,]?\s*لانه\s+من\s+مشايخ', 'ثقة (من مشايخ النجاشي)', 'tawthiq'),
+    (r'^\W*(?:وهو\s+)?ثقه\s*[،,]?\s*(?:لانه|فانه)\s+من\s+مشايخ', 'ثقة (من مشايخ النجاشي)', 'tawthiq'),
+    # «تقدم توثيقه عن النجاشي في ترجمة ابنه…»: a source's word about him, given in another man's entry
+    (r'^\W*(?:و|وقد\s+)?(?:تقدم|ياتي|سياتي)\s+توثيقه\s+(?:صريحا\s*[،,]?\s*)?(?:عن|في)', 'ثقة (وثّقه غيره في ترجمة رجل آخر)', 'tawthiq'),
 ]]
+KH_DETAIL = [(re.compile(r'لوقوعه\s+في\s+اسناد\s+تفسير\s+(?:علي\s+بن\s+ابراهيم|القمي)'), 'ثقة (لوقوعه في أسناد تفسير القمي)')]
 
 
 def khoei_rulings(text):
     t = re.sub(r'"[^"]{0,2000}"', ' ', text)
     out, seen = [], set()
     for sent in re.split(r'(?<=[.؛:])\s', t):
-        for seg in re.split(r'(?<=[،,])\s', sent):
-            ns = kh_nz(seg).strip()
+        segs = re.split(r'(?<=[،,])\s', sent)
+        for j, seg in enumerate(segs):
+            ns = kh_nz(' '.join(segs[j:])).strip()  # from this clause to the end of the sentence
             for rx, lab, kind in KH_RULES:
                 m = rx.search(ns)
-                if not m or lab in seen or kind in {r['k'] for r in out if r['k'] == 'tawthiq' and kind == 'tawthiq'}:
+                if not m or lab in seen or any(r['k'] == kind for r in out):  # one ruling of each kind
                     continue
                 if re.search(KA + r'(?:لو|ان\s+كان|اذا\s+كان)' + KZ, ns[:m.end()]):  # «لو كان الرجل ثقة»
                     continue
                 before = kh_nz(sent)[:max(0, kh_nz(sent).find(ns))]
                 if re.search(KA + r'(?:بناء\s+علي|علي\s+تقدير(?!\s+كل)|ان\s+صح|ان\s+ثبت)' + KZ, before[-120:]):
                     continue  # «نعم بناء على اتحاده مع محمد بن عمر، فالرجل ممدوح»
+                if re.search(r'مع\s+الغض\s+عن\s+ذلك', before[-60:]) and re.search(r'فضلا\s+عن', ns[m.end():m.end() + 40]):
+                    continue  # «لا ريب في جلالته… ومع الغض عن ذلك، لا يمكن الحكم بوثاقته فضلا عن جلالته»
                 if kind != 'tawthiq' and re.search(KA + r'(?:الا\s+ان|لكن|ولكن)' + KZ, kh_nz(sent)[kh_nz(sent).find(ns) + m.end():][:160]):
                     continue  # «الرجل لم يوثق… إلا أن وجوده في أسناد تفسير القمي كاف»
+                for drx, dlab in KH_DETAIL:
+                    if lab == 'ثقة' and drx.search(ns[m.end():m.end() + 60]):
+                        lab = dlab
                 seen.add(lab)
                 c = sent.strip()
                 out.append({'t': lab, 'k': kind, 'c': c if len(c) <= 260 else c[:260].rsplit(' ', 1)[0] + '…', 'w': seg.strip().rstrip('،,').strip()})
@@ -380,7 +402,8 @@ def khoei_cap(text, cap=1500):
         return text
     head = text[:cap].rsplit(' ', 1)[0]
     tail = [r['c'].rstrip('…') for r in khoei_rulings(text) if r['c'].rstrip('…') not in head]
-    return head + ' …' + (' ' + ' … '.join(tail) if tail else '') + ' … (بقية الترجمة في «' + BOOK_INFO['khoei'][0] + '» في المكتبة)'
+    # «[…].» closes a sentence, so each conclusion starts one of its own again
+    return head + ' […]. ' + ''.join(t + ' […]. ' for t in tail) + '(بقية الترجمة في «' + BOOK_INFO['khoei'][0] + '» في المكتبة)'
 
 
 def rulings_for(e):

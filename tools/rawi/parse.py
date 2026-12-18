@@ -260,6 +260,10 @@ def parse_khoei():
         if not s or re.fullmatch(r'#?\s*~*\s*PageV\d+P\d+\s*', s):
             continue
         m = re.match(r'^###\s*\$\s*(\d+)\s*(?:ms\d+\s*)?-\s*(.*)$', s)
+        if m and cur is not None and (m.group(2).lstrip().startswith('"') or (int(m.group(1)) < 30 and cur['n'] > 100)):
+            # الكشي's narrations he quotes («### $ 3 - "حدثني…») and the numbered points of his argument belong to the entry
+            cur['text'] += m.group(1) + ' - ' + m.group(2) + ' '
+            continue
         if m:
             if cur: ents.append(cur)
             cur = {'book': 'khoei', 'n': int(m.group(1)), 'name': '', 'section': top, 'text': m.group(2) + ' '}
@@ -275,12 +279,30 @@ def parse_khoei():
         if cur is not None:
             cur['text'] += s.lstrip('#~').strip() + ' '
     if cur: ents.append(cur)
+    # a few headings lost their tag and run on inside the entry before them: «…ورعا. " 7846 - علي بن أبي حمزة: قال…»
+    split = []
+    for e in ents:
+        while True:
+            m = re.search(r'(?:^|\s)(%d)\s*-\s*([ء-ي][^:"]{2,60}):' % (e['n'] + 1), e['text'])
+            if not m:
+                break
+            split.append(dict(e, text=e['text'][:m.start()]))
+            e = dict(e, n=e['n'] + 1, text=e['text'][m.start(2):])
+        split.append(e)
+    ents = split
     for e in ents:
         t = re.sub(r'PageV\d+P\d+|NoteV\d+P\d+N\d+\s*-?|\bms\d+\b', ' ', e['text'])
         t = re.sub(r':section:\s*', '— ', t)
         e['text'] = re.sub(r'\s+', ' ', t).strip()
-        e['name'] = re.sub(r'\([^)]*\)', ' ', e['text'].split(':', 1)[0])
+        e['name'] = re.sub(r'\([^)]*\)', ' ', re.split(r'[:.=]', e['text'], maxsplit=1)[0])
         e['name'] = re.sub(r'\s+', ' ', e['name']).strip()
+        # «الحسن بن محمد بن يحيى: ابن داود الفحام أبو محمد: ثقة…»: the rest of his name, before his first word on him
+        m = re.match(r'^[^:]{2,80}:\s*([^:.،,"=(]{2,50}):', e['text'])
+        sfx = m.group(1).strip() if m else ''
+        if sfx and not re.search(r'(?<![ء-ي])(?:قال|روى|روي|من|ذكره|عده|عنه|في|عن|له|وقع|تقدم|يأتي|يكنى|كان)(?![ء-ي])', sfx):
+            e['full'] = e['name'] + ' ' + sfx
+        else:
+            e['full'] = e['name']
     return ents
 
 

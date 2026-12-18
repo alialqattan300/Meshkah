@@ -4,12 +4,14 @@
 
 khoei.txt is OpenITI's 1425AH/data/1413TajDinKhui/1413TajDinKhui.MucjamRijal/1413TajDinKhui.MucjamRijal.Shia002992Vols-ara1.
 Each of his entries joins the narrator page with the same name, or with the one longer name that begins with it
-(«أبان بن تغلب» → «أبان بن تغلب بن رباح…»), or with a name he equates it to («= آدم بن إسحاق»). An entry that
+(«أبان بن تغلب» → «أبان بن تغلب بن رباح…»), or with a name he equates it to («= آدم بن إسحاق»). Two of his
+entries under one name are two men, so those join only by the rest of the name he gives («: ابن داود الفحام») or by «=». An entry that
 matches no page, or more than one, gets a page of its own at the end of the list, so no narrator changes number.
 His rulings come from build.py's khoei_rulings (his own conclusion only), and the verdict of every page he
 joins is worked out again with rerule.py.
 """
 import json, re, sys
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -68,11 +70,16 @@ def main():
         return None
 
     ents = parse.parse_khoei()
+    # two of his entries under one name are two men: they join a page only by the rest of the name or by «=»
+    twice = {k for k, n in Counter(norm(e['name']) for e in ents).items() if n > 1}
     touched, added, joined = set(), 0, 0
     for e in ents:
         rest = e['text'].split(':', 1)[1] if ':' in e['text'] else ''
         aliases = [re.sub(r'\([^)]*\)', ' ', a).strip() for a in re.findall(r'=\s*([^=.:]{3,60}?)\s*(?==|\.|$)', rest[:300])]
-        hit = find(e['name'])
+        alone = norm(e['name']) not in twice
+        hit = find(e['full']) if e['full'] != e['name'] else None
+        if hit is None and alone:
+            hit = find(e['name'])
         if hit is None:
             for a in aliases:
                 hit = find(a, loose=False)
@@ -87,10 +94,11 @@ def main():
                     d['imams'].append(im)
             joined += 1
         else:
-            d = {'name': e['name'], 'v': '', 'vn': '', 'm': [], 'imams': imams_in(e['text']), 'teach': [], 'stud': [],
+            d = {'name': e['full'], 'v': '', 'vn': '', 'm': [], 'imams': imams_in(e['text']), 'teach': [], 'stud': [],
                  'r': [], 'e': [entry], 'id': len(pages)}
             pages.append(d)
-            by.setdefault(norm(d['name']), []).append(d['id'])
+            if alone or e['full'] != e['name']:
+                by.setdefault(norm(d['name']), []).append(d['id'])
             added += 1
         touched.add(d['id'])
     for i in touched:
