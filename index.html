@@ -117,6 +117,23 @@ button { cursor: pointer; }
 .bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .book-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .missing { font-size: 12.5px; color: var(--bad); margin: 0; }
+/* home: «كمّل القراءة» then one shelf of covers per section, each scrolls sideways */
+.home { display: flex; flex-direction: column; gap: 20px; }
+.hrow-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.hrow-h h2 { font-family: var(--f-display); font-weight: 600; font-size: 19px; line-height: 1.4; margin: 0; color: var(--accent); }
+.hrow-h .n { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hrow-h .btn { margin-inline-start: auto; color: var(--accent); }
+.hstrip { display: flex; gap: 12px; overflow-x: auto; list-style: none; margin: 0; padding: 2px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; }
+.hstrip > li { flex: none; width: 104px; scroll-snap-align: start; }
+.hb { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; border-radius: 7px; }
+.hb .cover { width: 100%; }
+.hb:hover .cover { transform: translateY(-2px); }
+.hb .cover { transition: transform .15s; }
+.hb .bar { height: 4px; }
+.hb-more { aspect-ratio: 2 / 3; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); font-weight: 600; font-size: 18px; color: var(--accent); }
+.hb-more span { font-size: 12px; font-weight: 400; color: var(--muted); }
+.home-all { align-self: center; }
+@media (min-width: 761px) { .hstrip > li { width: 118px; } }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 22px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; }
 .features b { color: var(--ink); font-weight: 600; display: block; }
 
@@ -632,6 +649,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <div class="rawi-prof" id="rawiProf" hidden></div>
         <p class="rawi-note" id="rawiSrc"></p>
       </section>
+      <div class="home" id="home" hidden></div>
       <ul class="shelf" id="shelf" aria-label="الكتب"></ul>
 
       <ul class="features" aria-label="المزايا">
@@ -1216,11 +1234,50 @@ function renderLibrary() {
   books.sort(byAlpha); // every section, not only «الكل»
   $('#libSearchBox').hidden = all.length < 2;
   $('#libCount').textContent = q ? `${num(books.length)} من ${num(all.length)}` : '';
+  const home = catSel === 'all' && !q && !homeGrid && all.length > 1;
+  $('#home').hidden = !home; shelf.hidden = home;
+  if (home) { renderHome(all); return; }
   for (const b of books) shelf.append(bookCard(b));
   if (!all.length) shelf.append(el('li', { class: 'shelf-empty', text: !libLoaded ? 'يحمّل المكتبة…' : canAdd() ? 'المكتبة فاضية. اضغط «أضف كتاب».' : 'ما فيه كتب للحين. أول ما يضيف صاحب المكتبة كتاب بيطلع لك هني.' }));
   else if (!books.length) shelf.append(el('li', { class: 'shelf-empty', text: q ? `ما لقيت كتاب اسمه «${q}»${catSel === 'all' ? '' : ' في هالقسم'}.` : catSel === 'شعر' ? 'ما فيه كتب شعر للحين. تقدر تستخدم ميزان الشعر فوق.' : catSel === 'رجال' ? 'ما فيه كتب رجال في مكتبتك للحين. تقدر تبحث عن أي راوٍ في «راوي» فوق.' : 'ما فيه كتب في هالقسم للحين.' }));
 }
 $('#libQ').addEventListener('input', debounce(renderLibrary, 120));
+/* Home («الكل» with no search): «كمّل القراءة», then a shelf of covers for every section. A cover opens the book
+   where it was left: the text version if that was read last. «الكل ›» opens the section as cards. */
+let homeGrid = false; // «اعرض كل الكتب» swaps the shelves for the full list of cards, until a section is picked
+const HOME_MAX = 24;
+const lastReadOf = b => Math.max(b.lastRead || 0, (twinOf(b) || {}).lastRead || 0);
+function homeCover(b) {
+  const tw = twinOf(b);
+  const cur = tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b;
+  const pct = Math.round((cur.progress || 0) * 100);
+  return el('li', {}, el('button', { type: 'button', class: 'hb', 'aria-label': b.title, title: b.title, onclick: () => openBook(cur.id) },
+    bookCover(b, tw),
+    cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null));
+}
+function homeRow(title, list, total, onAll) {
+  const more = onAll && total > list.length;
+  return el('section', { class: 'hrow', 'aria-label': title },
+    el('div', { class: 'hrow-h' }, el('h2', { text: title }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
+      onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
+    el('ul', { class: 'hstrip' }, list.map(homeCover),
+      more ? el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' }))) : null));
+}
+function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
+function renderHome(all) {
+  const box = $('#home'); box.textContent = '';
+  const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 12);
+  if (recent.length) box.append(homeRow('كمّل القراءة', recent));
+  for (const c of CATS) {
+    const list = all.filter(b => catOf(b) === c).sort(byAlpha);
+    if (list.length) box.append(homeRow(c, list.slice(0, HOME_MAX), list.length, () => homeOpen(c)));
+  }
+  const none = all.filter(b => !catOf(b)).sort(byAlpha);
+  if (none.length) box.append(canAdd()
+    ? homeRow('بدون قسم', none.slice(0, HOME_MAX), none.length, () => homeOpen('none'))
+    : homeRow('كتب ثانية', none, none.length));
+  box.append(el('button', { type: 'button', class: 'btn home-all', onclick: () => { homeGrid = true; renderLibrary(); } }, `اعرض كل الكتب (${num(all.length)})`));
+}
 // A converted PDF and its text version ("<id>-tsh") show as one book with two views.
 const twinOf = b => (b && !b.id.endsWith(TSH_SUFFIX) && S.books.get(b.id + TSH_SUFFIX)) || null;
 const baseOf = b => (b && b.id.endsWith(TSH_SUFFIX) && S.books.get(b.id.slice(0, -TSH_SUFFIX.length))) || null;
@@ -1511,7 +1568,7 @@ function setCat(b, c) {
   saveCats().catch(e => { console.warn(e); toast('ما قدرت أحفظ القسم. ' + errText(e)); });
 }
 function pickCat(v) {
-  catSel = v;
+  catSel = v; homeGrid = false;
   try { localStorage.setItem('meshkah.cat', v); } catch { /* ignore */ }
   renderLibrary();
 }
