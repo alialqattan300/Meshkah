@@ -165,6 +165,11 @@ button { cursor: pointer; }
 
 /* ---------- Sections & poetry scale ---------- */
 .cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.cats[hidden] { display: none; }
+.cats.back { align-items: center; gap: 10px; }
+.cats.back h2 { margin: 0; font-size: 18px; }
+.cats.back .n { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.home-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .cats button { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 20px; min-height: 36px; padding: 0 14px; font-size: 14px; }
 .cats button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .cats button .n { opacity: .7; font-size: 12px; margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
@@ -669,7 +674,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <input type="search" id="libQ" placeholder="ابحث عن كتاب بالاسم" aria-label="ابحث عن كتاب">
         <span class="status" id="libCount"></span>
       </div>
-      <div class="cats" id="catBar" role="group" aria-label="الأقسام"></div>
+      <div class="cats back" id="catBar" hidden></div>
       <div class="cat-tools" id="catTools" hidden></div>
       <section class="poetry" id="poetry" hidden aria-labelledby="poetryH">
         <div class="vs" id="verseFind">
@@ -1394,6 +1399,9 @@ function homeRow(title, list, total, onAll) {
 function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
 function renderHome(all) {
   const box = $('#home'); box.textContent = '';
+  box.append(el('div', { class: 'home-tools' },
+    el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('شعر') }, 'ميزان الشعر'),
+    el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('رجال') }, 'راوي')));
   const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
   if (recent.length) box.append(homeRow('كمّل القراءة', recent));
   for (const c of CATS) {
@@ -1704,12 +1712,15 @@ function renderCats(all) {
   const none = canAdd() ? all.filter(b => b.id !== SAMPLE_ID && !catOf(b)) : [];
   if (catSel === 'none' && !none.length) catSel = 'all';
   if (catSel !== 'all' && catSel !== 'none' && !CATS.includes(catSel)) catSel = 'all';
-  const opts = [['all', 'الكل'], ...CATS.map(c => [c, c])];
-  if (none.length) opts.push(['none', 'بدون قسم']);
+  // No chip bar: sections open from the home rows. Inside a section (or the full list) a back row returns home.
   const bar = $('#catBar'); bar.textContent = '';
-  for (const [v, label] of opts) {
-    const n = count(v);
-    bar.append(el('button', { type: 'button', 'aria-pressed': String(catSel === v), onclick: () => pickCat(v) }, label, n ? el('span', { class: 'n', text: num(n) }) : null));
+  const inside = catSel !== 'all' || homeGrid;
+  bar.hidden = !inside;
+  if (inside) {
+    const n = count(catSel);
+    bar.append(el('button', { type: 'button', class: 'btn ghost small', onclick: () => { pickCat('all'); $('#libView').scrollTo({ top: 0 }); } }, '› المكتبة'),
+      el('h2', { text: catSel === 'all' ? 'كل الكتب' : catSel === 'none' ? 'بدون قسم' : catSel }),
+      n ? el('span', { class: 'n', text: `${num(n)} كتاب` }) : null);
   }
   const tools = $('#catTools'); tools.textContent = '';
   const toSort = none.filter(b => !b.id.endsWith(TSH_SUFFIX) || !S.books.has(b.id.slice(0, -TSH_SUFFIX.length)));
