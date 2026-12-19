@@ -2326,10 +2326,16 @@ async function clsIndex() {
 }
 async function clsUpload(v) {
   const r = await fetch('/data/classics/' + v.file); if (!r.ok) throw new Error('ما قدرت أحمّل ' + v.title);
-  const src = await r.json();
-  const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
   const id = clsId(v), path = clsPath(v), old = S.books.get(id) && S.books.get(id).assetId;
-  const blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: v.src || 'OpenITI' })], { type: 'application/json' });
+  let blob;
+  if (/\.epub$/i.test(v.file)) {
+    // a book typed from its scanned pages ships as a ready EPUB: pack it like an added EPUB file
+    blob = await packEpub(new File([await r.blob()], v.title + '.epub', { type: 'application/epub+zip' }));
+  } else {
+    const src = await r.json();
+    const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
+    blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: v.src || 'OpenITI' })], { type: 'application/json' });
+  }
   const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json', upsert: true });
   if (up.error) throw up.error;
   const { error } = await sb.from('midad_books').upsert({ id, title: v.title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
