@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Reem+Kufi:wght@500;600&family=Aref+Ruqaa:wght@700&family=Amiri&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=El+Messiri:wght@600&family=Scheherazade+New:wght@700&family=Lateef:wght@700&family=Mirza:wght@700&family=Harmattan:wght@700&family=Kufam:wght@600&family=Markazi+Text:wght@700&family=Rakkas&family=Alkalami&family=Katibeh&family=Marhey:wght@600&family=Lalezar&display=swap">
 <style>
 /* Layout: a quiet shelf of books, then a full-height reading room with a tool drawer on the inline-end side (bottom sheet on phones) */
 :root {
@@ -147,6 +148,8 @@ button { cursor: pointer; }
 .home { display: flex; flex-direction: column; gap: 20px; }
 .hrow-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .hrow-h h2 { font-family: var(--f-display); font-weight: 600; font-size: 19px; line-height: 1.4; margin: 0; color: var(--accent); }
+.hrow-h h2.catf { font-size: 23px; font-weight: 700; line-height: 1.5; }
+.hrow-h h2.catf[style*="Alkalami"] { font-size: 17px; margin-inline-end: 4px; }
 .hrow-h .n { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hrow-h .btn { margin-inline-start: auto; color: var(--accent); }
 .hstrip { display: flex; gap: 12px; overflow-x: auto; list-style: none; margin: 0; padding: 2px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; }
@@ -1388,10 +1391,14 @@ function homeCover(b) {
     bookCover(b, tw),
     cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null));
 }
+// Each section title on the home page has its own Arabic font (the rest keep the display font).
+const CAT_FONT = { 'القرآن الكريم': 'Amiri Quran', 'عقائد': 'El Messiri', 'فقه': 'Scheherazade New', 'أصول الفقه': 'Lateef',
+  'روايات': 'Mirza', 'أدعية وزيارات': 'Aref Ruqaa', 'أخلاق': 'Harmattan', 'رجال': 'Kufam', 'سيرة': 'Markazi Text', 'تاريخ': 'Rakkas',
+  'فلسفة ومنطق': 'Alkalami', 'لغة عربية': 'Katibeh', 'أدب': 'Marhey', 'شعر': 'Lalezar' };
 function homeRow(title, list, total, onAll) {
   const more = onAll && total > list.length;
   return el('section', { class: 'hrow', 'aria-label': title },
-    el('div', { class: 'hrow-h' }, el('h2', { text: title }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
+    el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
       onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
     el('ul', { class: 'hstrip' }, list.map(homeCover),
       more ? el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' }))) : null));
