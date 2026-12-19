@@ -7,6 +7,7 @@
 <meta name="description" content="مكتبة قراءة مشتركة: بحث، تظليل، تلخيص واختبارات.">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1d5c57">
+<script>try { const t = localStorage.getItem('meshkah.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* ignore */ }</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مشكاة">
@@ -15,7 +16,7 @@
 <link rel="icon" type="image/png" href="/icons/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Reem+Kufi:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;600;700&family=Reem+Kufi:wght@500;600&family=Aref+Ruqaa:wght@700&family=Amiri&display=swap">
 <style>
 /* Layout: a quiet shelf of books, then a full-height reading room with a tool drawer on the inline-end side (bottom sheet on phones) */
 :root {
@@ -84,6 +85,28 @@ button { cursor: pointer; }
 .brand h1 { font-family: var(--f-display); font-weight: 600; font-size: 40px; line-height: 1.1; margin: 0; color: var(--accent); letter-spacing: 0; }
 .brand p { margin: 4px 0 0; color: var(--muted); max-width: 46ch; text-wrap: balance; }
 .lib-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lib-head { position: relative; padding-inline-end: 52px; }
+.menu-btn { position: absolute; inset-inline-end: 0; top: 0; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.menu-btn .icon { width: 22px; height: 22px; }
+.menu-veil { position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 60; }
+.menu-panel { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(360px, 92vw); background: var(--paper); border-inline-start: 1px solid var(--line); z-index: 61; overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 18px max(20px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 18px; box-shadow: 0 0 40px rgb(0 0 0 / .25); }
+.mp-head { display: flex; align-items: center; justify-content: space-between; }
+.mp-head h2 { margin: 0; font-size: 20px; }
+.mp-sec { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.mp-sec h3 { margin: 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+.mp-sec .who { overflow-wrap: anywhere; }
+.mp-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-col { display: flex; flex-direction: column; gap: 8px; }
+.mp-col:not(:has(.btn:not([hidden]))) { display: none; }
+.mp-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button, .seg output { min-height: 36px; min-width: 44px; padding: 0 12px; border: 0; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; display: grid; place-items: center; cursor: pointer; }
+.seg button + button, .seg output + button, .seg button + output { border-inline-start: 1px solid var(--line); }
+.seg button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+.drop:not(.over) { display: none; }
+.drop.over { position: fixed; inset: 12px; z-index: 70; justify-content: center; font-size: 18px; background: var(--paper); }
 #fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
@@ -97,15 +120,18 @@ button { cursor: pointer; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; list-style: none; margin: 0; padding: 0; }
 .book { display: grid; grid-template-columns: 54px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
 .book:has(.cover) { grid-template-columns: 76px 1fr; }
-.cover { --c: #1d4a45; position: relative; aspect-ratio: 2 / 3; align-self: start; border-radius: 7px 3px 3px 7px; overflow: hidden; color: #f1dc9e;
-  background: radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / .16), transparent 60%), linear-gradient(270deg, rgb(0 0 0 / .35) 0 5px, rgb(255 255 255 / .08) 5px 7px, transparent 7px), var(--c);
-  box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 4px 10px rgb(0 0 0 / .18); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px 11px 8px 7px; }
-.cover::before { content: ""; position: absolute; inset: 4px 9px 4px 4px; border: 1px solid rgb(241 220 158 / .7); outline: 1px solid rgb(241 220 158 / .35); outline-offset: -4px; border-radius: 2px; pointer-events: none; }
-.cover .orn { width: 18px; height: 18px; margin-bottom: 5px; flex: none; transform: rotate(45deg); border: 1px solid currentColor; opacity: .85; background: radial-gradient(circle, currentColor 0 2px, transparent 2.5px); }
-.cover .ct { font-family: var(--f-display); font-size: 11px; line-height: 1.35; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.cover .cv { margin-top: 5px; font-size: 10px; padding: 1px 6px; border-radius: 99px; border: 1px solid rgb(241 220 158 / .6); white-space: nowrap; }
-.cover .cf { position: absolute; bottom: 7px; left: 0; right: 0; font-size: 8.5px; letter-spacing: .05em; opacity: .7; }
-.cover:has(.cf) .cv { margin-bottom: 10px; }
+.cover { --c: #1d4a45; --gold: #ead08a; position: relative; aspect-ratio: 2 / 3; align-self: start; border-radius: 7px 3px 3px 7px; overflow: hidden; color: #f3e3b4; container-type: inline-size;
+  background: linear-gradient(270deg, rgb(0 0 0 / .32) 0 5%, rgb(255 255 255 / .07) 5% 7%, transparent 7%), var(--c);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 4px 10px rgb(0 0 0 / .18); --sc: color-mix(in srgb, var(--c) 52%, #000); }
+/* الحرف الأول كبير وباهت، والرسمة بلون القسم تحت، والعنوان بالرقعة */
+.cover .cl { position: absolute; top: -14cqw; left: -10cqw; font-family: "Aref Ruqaa", var(--f-display); font-weight: 700; font-size: 100cqw; line-height: 1; color: color-mix(in srgb, var(--c) 82%, #fff); pointer-events: none; }
+.cover .sc { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 56%; }
+.cover .ct { position: absolute; top: 15cqw; right: 9cqw; left: 9cqw; font-family: "Aref Ruqaa", var(--f-display); font-weight: 700; font-size: 12.5cqw; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+.cover .ca { position: absolute; top: auto; right: 9cqw; left: 9cqw; margin-top: 0; font-family: "Amiri", serif; font-size: 7.5cqw; line-height: 1.3; color: color-mix(in srgb, #fff 68%, var(--c));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover .cv { position: absolute; bottom: 4cqw; left: 0; right: 0; text-align: center; font-family: "Amiri", serif; font-size: 8cqw; color: var(--gold); white-space: nowrap; }
+.cover .cf { position: absolute; top: 4cqw; left: 6cqw; font-size: 6cqw; letter-spacing: .04em; opacity: .6; }
 .spine { border-radius: 6px 3px 3px 6px; background: var(--accent); color: var(--accent-ink); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; min-height: 82px; position: relative; overflow: hidden; }
 .spine::before { content: ""; position: absolute; inset: 10px 8px auto; height: 2px; background: currentColor; opacity: .5; box-shadow: 0 6px 0 currentColor; }
 .spine[data-fmt="epub"] { background: #6a4c93; color: #fff; }
@@ -117,6 +143,23 @@ button { cursor: pointer; }
 .bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .book-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .missing { font-size: 12.5px; color: var(--bad); margin: 0; }
+/* home: «كمّل القراءة» then one shelf of covers per section, each scrolls sideways */
+.home { display: flex; flex-direction: column; gap: 20px; }
+.hrow-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.hrow-h h2 { font-family: var(--f-display); font-weight: 600; font-size: 19px; line-height: 1.4; margin: 0; color: var(--accent); }
+.hrow-h .n { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hrow-h .btn { margin-inline-start: auto; color: var(--accent); }
+.hstrip { display: flex; gap: 12px; overflow-x: auto; list-style: none; margin: 0; padding: 2px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; }
+.hstrip > li { flex: none; width: 104px; scroll-snap-align: start; }
+.hb { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; border-radius: 7px; }
+.hb .cover { width: 100%; }
+.hb:hover .cover { transform: translateY(-2px); }
+.hb .cover { transition: transform .15s; }
+.hb .bar { height: 4px; }
+.hb-more { aspect-ratio: 2 / 3; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); font-weight: 600; font-size: 18px; color: var(--accent); }
+.hb-more span { font-size: 12px; font-weight: 400; color: var(--muted); }
+.home-all { align-self: center; }
+@media (min-width: 761px) { .hstrip > li { width: 118px; } }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 22px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; }
 .features b { color: var(--ink); font-weight: 600; display: block; }
 
@@ -130,6 +173,14 @@ button { cursor: pointer; }
 .cat-tag { align-self: flex-start; display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); }
 .poetry { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .poetry h2 { font-family: var(--f-display); font-weight: 600; font-size: 22px; margin: 0; color: var(--accent); }
+.vs { display: flex; flex-direction: column; gap: 10px; }
+.vs .row input { flex: 1 1 14em; font-family: var(--f-read); font-size: 18px; }
+.vs-sep { border-top: 1px solid var(--line); padding-top: 14px; }
+.vs-part { margin: 6px 0 2px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.vs-hit .vs-lines { margin-top: 6px; font-family: var(--f-read); font-size: 17px; line-height: 2; color: var(--ink); }
+.vs-hit .vs-lines .ctx { color: var(--muted); font-size: 15px; }
+.vs-hit .vs-lines .bayt { margin: 0; }
+.vs-hit .near { margin-inline-start: 6px; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); }
 .poetry textarea { font-family: var(--f-read); font-size: 18px; line-height: 2; min-height: 110px; }
 .pm-sum { border-radius: 12px; background: var(--accent-soft); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .pm-sum b { font-size: 18px; }
@@ -294,8 +345,19 @@ details.item summary { cursor: pointer; font-weight: 500; }
 
 #toast { position: fixed; z-index: 50; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
 
+.rnav { display: none; }
 @media (max-width: 760px) {
   .brand h1 { font-size: 32px; }
+  .rtools { display: none; }
+  .rbar { flex-wrap: nowrap; }
+  .rnav { display: flex; gap: 4px; position: relative; flex: none; background: var(--surface); border-top: 1px solid var(--line); padding: 6px var(--gut-r) 6px var(--gut-l); }
+  .rnav > button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; border: 0; background: none; border-radius: 12px; font-size: 12.5px; color: var(--muted); }
+  .rnav > button[aria-pressed="true"], .rnav > button[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
+  .rnav > button .icon { width: 22px; height: 22px; }
+  .rsheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; position: absolute; bottom: 100%; left: 0; right: 0; z-index: 19; background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / .18); padding: 14px var(--gut-r) 12px var(--gut-l); }
+  .rsheet button { min-height: 52px; border: 1px solid var(--line); background: var(--paper); border-radius: 12px; font-size: 14px; }
+  .rsheet button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .rt-zoom { display: flex; gap: 8px; } .rt-zoom button { flex: 1; font-size: 20px; }
   #drawer { position: fixed; inset: auto 0 0 0; width: auto; height: 74%; border-inline-start: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / .18); z-index: 20; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .page .pno { display: none; }
   .flow { font-size: calc(18px * var(--fs)); }
@@ -317,6 +379,8 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .auth .sent { display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 14px; padding: 18px; line-height: 1.8; }
 .auth .sent h2 { margin: 0; font-size: 19px; color: var(--accent); }
 .auth .sent b { direction: ltr; unicode-bidi: isolate; }
+.auth .sent .otp { display: flex; flex-direction: column; gap: 8px; background: none; border: 0; padding: 0; }
+.auth .sent .otp input { font-size: 22px; letter-spacing: 6px; text-align: center; }
 .auth .status.err { color: var(--bad); }
 .who { font-size: 13px; color: var(--muted); }
 
@@ -464,6 +528,23 @@ details.item summary { cursor: pointer; font-weight: 500; }
 </style>
 </head>
 <body>
+<svg id="coverArt" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="sc-hadith" viewBox="0 0 200 175"><path d="M0 175V120h30v-14h8v-30l4-10 4 10v30h8v14h18v-18q28-36 56 0v18h18v-14h8v-30l4-10 4 10v30h8v14h30v55z" fill="var(--sc)"/><path d="M72 102q28-36 56 0" fill="none" stroke="var(--gold)" stroke-width="1" opacity=".55"/><circle cx="100" cy="58" r="2.5" fill="var(--gold)"/><path d="M100 60v6" stroke="var(--gold)"/></symbol>
+<symbol id="sc-fiqh" viewBox="0 0 200 175"><g fill="var(--sc)"><rect y="150" width="200" height="25"/><rect x="50" y="128" width="100" height="22" rx="2"/><path d="M98 60h4v68h-4zM58 76h84v4H58z"/><path d="M58 78l-14 32h28zM142 78l-14 32h28z"/></g><g fill="none" stroke="var(--gold)" stroke-width=".9" opacity=".6"><path d="M44 110h28M128 110h28"/><circle cx="100" cy="58" r="4"/></g></symbol>
+<symbol id="sc-rijal" viewBox="0 0 200 175"><g stroke="var(--sc)" stroke-width="3" fill="none"><path d="M100 175V110M100 140L60 115M100 140l40-25M100 120L72 92M100 120l28-28M60 115l-14-20M140 115l14-20"/></g><g fill="var(--sc)"><circle cx="100" cy="104" r="7"/><circle cx="72" cy="90" r="6"/><circle cx="128" cy="90" r="6"/><circle cx="46" cy="93" r="5"/><circle cx="154" cy="93" r="5"/><rect y="160" width="200" height="15"/></g><g fill="var(--gold)"><circle cx="100" cy="104" r="2"/><circle cx="72" cy="90" r="1.6"/><circle cx="128" cy="90" r="1.6"/><circle cx="46" cy="93" r="1.4"/><circle cx="154" cy="93" r="1.4"/></g></symbol>
+<symbol id="sc-shir" viewBox="0 0 200 175"><g fill="var(--sc)"><path d="M0 175v-30q50-14 100 0t100 0v30z"/><path d="M133 150q5-48-1-88h5q6 40 1 88z"/><path d="M134 62q-26-6-40 10q20-4 40-10zM134 62q24-10 42 2q-22 0-42-2zM134 62q-14-20-36-18q18 8 36 18zM134 62q10-22 32-22q-18 10-32 22zM134 62q-2 22-16 34q6-18 16-34z"/><path d="M52 144h28l-4-20H56z"/></g><path d="M66 124l12-36" stroke="var(--gold)" stroke-width="1.4"/></symbol>
+<symbol id="sc-dua" viewBox="0 0 200 175"><circle cx="150" cy="40" r="16" fill="var(--gold)"/><circle cx="158" cy="35" r="14" fill="var(--c)"/><g fill="var(--gold)"><circle cx="40" cy="30" r="1.2"/><circle cx="96" cy="20" r="1.1"/><circle cx="182" cy="80" r="1"/><circle cx="20" cy="70" r="1"/></g><path d="M0 175V125h24v-18h10v18h20v-26q20-24 40 0v26h22V82h6l4-10 4 10h6v43h20v-18h12v18h32v50z" fill="var(--sc)"/></symbol>
+<symbol id="sc-akhlaq" viewBox="0 0 200 175"><g fill="var(--sc)"><path d="M94 74l6-4 6 4v12H94z"/><rect x="88" y="86" width="24" height="44" rx="3"/><path d="M84 130h32l6 12H78z"/><rect y="142" width="200" height="33"/></g><rect x="95" y="94" width="10" height="26" rx="5" fill="var(--gold)" opacity=".85"/><g stroke="var(--gold)" stroke-width=".8" opacity=".45" fill="none"><circle cx="100" cy="107" r="26"/><circle cx="100" cy="107" r="40"/></g></symbol>
+<symbol id="sc-quran" viewBox="0 0 200 175"><g stroke="var(--gold)" stroke-width=".8" opacity=".4"><path d="M100 96L60 40M100 96l40-56M100 96V30M100 96L40 70M100 96l60-26"/></g><g fill="var(--sc)"><path d="M100 104q-26-12-52-4v34q26-8 52 4zM100 104q26-12 52-4v34q-26-8-52 4z"/><path d="M70 138l30 22 30-22 6 6-36 26-36-26z"/><rect y="164" width="200" height="11"/></g><path d="M100 106v32" stroke="var(--gold)" stroke-width="1"/></symbol>
+<symbol id="sc-aqaid" viewBox="0 0 200 175"><g fill="none" stroke="var(--gold)" stroke-width="1.1" opacity=".75"><rect x="84" y="34" width="32" height="32"/><rect x="84" y="34" width="32" height="32" transform="rotate(45 100 50)"/></g><circle cx="100" cy="50" r="4" fill="var(--gold)"/><path d="M0 175V140h46v-14q54-60 108 0v14h46v35z" fill="var(--sc)"/></symbol>
+<symbol id="sc-usul" viewBox="0 0 200 175"><g fill="var(--sc)"><rect x="34" y="70" width="132" height="10"/><path d="M28 70l72-26 72 26z"/><rect x="48" y="84" width="14" height="56"/><rect x="80" y="84" width="14" height="56"/><rect x="106" y="84" width="14" height="56"/><rect x="138" y="84" width="14" height="56"/><rect x="30" y="140" width="140" height="10"/><rect y="150" width="200" height="25"/></g><circle cx="100" cy="60" r="3" fill="var(--gold)"/></symbol>
+<symbol id="sc-sira" viewBox="0 0 200 175"><circle cx="54" cy="58" r="14" fill="var(--gold)" opacity=".8"/><g fill="var(--sc)"><path d="M0 175v-36q40-22 90-6t110-8v50z"/><path d="M146 134q3-40-1-70h4q5 30 1 70z"/><path d="M147 66q-20-6-32 6q16-3 32-6zM147 66q18-8 32 2q-16 0-32-2zM147 66q-10-16-28-14q14 6 28 14zM147 66q8-18 26-18q-14 8-26 18z"/><path d="M60 132q4-14 14-14h6l4-10 6 2-2 10q12 2 14 12z"/></g></symbol>
+<symbol id="sc-tarikh" viewBox="0 0 200 175"><g fill="var(--sc)"><path d="M0 175V96h200v79zM14 96v-6h172v6z"/></g><g fill="var(--c)"><path d="M24 175v-48q14-22 28 0v48zM66 175v-48q14-22 28 0v48zM108 175v-48q14-22 28 0v48zM150 175v-48q14-22 28 0v48z"/></g><path d="M14 90h172" stroke="var(--gold)" stroke-width=".8" opacity=".6"/></symbol>
+<symbol id="sc-falsafa" viewBox="0 0 200 175"><g fill="none" stroke="var(--gold)" opacity=".7"><circle cx="100" cy="92" r="44" stroke-width="1.2"/><circle cx="100" cy="92" r="30" stroke-width=".8"/><ellipse cx="100" cy="92" rx="44" ry="16" stroke-width=".8"/><path d="M56 92h88M100 48v88" stroke-width=".6"/></g><circle cx="100" cy="92" r="4" fill="var(--gold)"/><g fill="var(--sc)"><path d="M88 136h24l6 20H82z"/><rect y="156" width="200" height="19"/></g></symbol>
+<symbol id="sc-lugha" viewBox="0 0 200 175"><g fill="var(--sc)"><rect y="150" width="200" height="25"/><path d="M70 150q0-26 30-26t30 26z"/></g><path d="M100 124L134 48l5 3-32 74z" fill="var(--sc)"/><path d="M134 48l7-12 1 14z" fill="var(--gold)"/><g stroke="var(--gold)" stroke-width=".8" opacity=".5"><path d="M30 110h40M30 98h56M30 86h30"/></g></symbol>
+<symbol id="sc-adab" viewBox="0 0 200 175"><g fill="var(--sc)"><path d="M44 80h112v70H44z"/><rect x="36" y="72" width="16" height="86" rx="8"/><rect x="148" y="72" width="16" height="86" rx="8"/><rect y="160" width="200" height="15"/></g><g stroke="var(--gold)" stroke-width=".9" opacity=".55"><path d="M62 96h76M62 110h76M62 124h60M62 138h70"/></g></symbol>
+<symbol id="sc-none" viewBox="0 0 200 175"><path d="M0 175V150h52V92q0-40 48-52q48 12 48 52v58h52v25z" fill="var(--sc)"/><path d="M64 150V94q0-32 36-42q36 10 36 42v56" fill="none" stroke="var(--gold)" stroke-width=".9" opacity=".5"/></symbol>
+</defs></svg>
 <div id="app" dir="rtl" lang="ar">
   <section id="authView" hidden aria-label="تسجيل الدخول">
     <div class="auth">
@@ -495,11 +576,16 @@ details.item summary { cursor: pointer; font-weight: 500; }
       </form>
       <div class="sent" id="authSent" hidden role="status">
         <h2>باقي خطوة وحدة</h2>
-        <p>أرسلنا رسالة تأكيد إلى <b id="sentTo"></b>. افتحها واضغط الرابط اللي فيها، وبعدين ارجع هني وادخل.</p>
+        <p>أرسلنا رمز تأكيد إلى <b id="sentTo"></b>. اكتب الرمز اللي في الرسالة هني:</p>
+        <form class="otp" id="otpForm" novalidate>
+          <label class="lbl" for="otpCode">رمز التأكيد</label>
+          <input type="text" id="otpCode" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="12" placeholder="123456" spellcheck="false">
+          <button class="btn primary" id="otpGo" type="submit">تأكيد ودخول</button>
+        </form>
         <p class="hint">ما لقيتها؟ شوف مجلد البريد غير المرغوب (Spam)، أو أعد الإرسال.</p>
         <div class="row">
-          <button class="btn primary" id="sentLogin" type="button">أكدت إيميلي، خلني أدخل</button>
-          <button class="btn" id="sentResend" type="button">أعد إرسال الرسالة</button>
+          <button class="btn" id="sentResend" type="button">أعد إرسال الرمز</button>
+          <button class="btn" id="sentLogin" type="button">أكدت من الرابط، خلني أدخل</button>
         </div>
         <p class="status" id="sentStatus" role="status"></p>
       </div>
@@ -512,26 +598,68 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <h1>مشكاة</h1>
           <p>اقرأ الكتب، ظلّل العبارات، وخلّ Claude يلخص لك ويختبرك. يرجعك لمكانك في كل كتاب.</p>
         </div>
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="القائمة والإعدادات" aria-expanded="false" aria-controls="menuPanel">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <div class="lib-tools">
-          <span class="who" id="who"></span>
-          <button class="btn ghost small" id="guideBtn" type="button">طريقة الاستخدام</button>
-          <button class="btn ghost small" id="signOutBtn" type="button">خروج</button>
-          <span class="sync" id="sync">يجهّز الحفظ…</span>
           <label class="btn primary" for="fileInput" id="addBtn">
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             أضف كتاب
           </label>
-          <button class="btn" id="convAllBtn" type="button" hidden>حوّل كل الكتب لنص مشكّل</button>
-          <button class="btn" id="biharBtn" type="button" hidden>كمّل بحار الأنوار</button>
-          <button class="btn" id="classicsBtn" type="button" hidden>أضف كتب الحديث</button>
-          <button class="btn" id="hadIdxBtn" type="button" hidden>جهّز البحث في الأحاديث</button>
-          <button class="btn" id="hadFindBtn" type="button">ابحث في الأحاديث بموضوع أو عبارة</button>
+          <button class="btn" id="hadFindBtn" type="button">ابحث في الأحاديث</button>
           <input id="fileInput" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple>
         </div>
       </header>
 
+      <!-- الحساب وأدوات المكتبة والإعدادات: مخفية ورا زر القائمة -->
+      <div class="menu-veil" id="menuVeil" hidden></div>
+      <aside class="menu-panel" id="menuPanel" hidden aria-label="القائمة والإعدادات">
+        <div class="mp-head">
+          <h2>القائمة</h2>
+          <button class="btn ghost small" id="menuClose" type="button" aria-label="سكّر القائمة">✕</button>
+        </div>
+        <section class="mp-sec">
+          <h3>الحساب</h3>
+          <span class="who" id="who"></span>
+          <span class="sync" id="sync">يجهّز الحفظ…</span>
+          <div class="mp-row">
+            <button class="btn ghost small" id="guideBtn" type="button">طريقة الاستخدام</button>
+            <button class="btn ghost small" id="signOutBtn" type="button">خروج</button>
+          </div>
+        </section>
+        <section class="mp-sec" id="mpTools">
+          <h3>أدوات المكتبة</h3>
+          <div class="mp-col">
+            <button class="btn" id="convAllBtn" type="button" hidden>حوّل كل الكتب لنص مشكّل</button>
+            <button class="btn" id="biharBtn" type="button" hidden>كمّل بحار الأنوار</button>
+            <button class="btn" id="classicsBtn" type="button" hidden>أضف كتب الحديث</button>
+            <button class="btn" id="hadIdxBtn" type="button" hidden>جهّز البحث في الأحاديث</button>
+          </div>
+          <p class="hint">تقدر تسحب ملف PDF أو EPUB لأي مكان في المكتبة وينضاف.</p>
+        </section>
+        <section class="mp-sec">
+          <h3>الإعدادات</h3>
+          <div class="mp-set">
+            <span>المظهر</span>
+            <div class="seg" id="themeSeg" role="radiogroup" aria-label="المظهر">
+              <button type="button" role="radio" data-theme-v="auto">تلقائي</button>
+              <button type="button" role="radio" data-theme-v="light">فاتح</button>
+              <button type="button" role="radio" data-theme-v="dark">داكن</button>
+            </div>
+          </div>
+          <div class="mp-set">
+            <span>حجم خط القراءة</span>
+            <div class="seg">
+              <button type="button" id="setFsDown" aria-label="صغّر الخط">−</button>
+              <output id="setFsVal">١٠٠٪</output>
+              <button type="button" id="setFsUp" aria-label="كبّر الخط">+</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+
       <div class="drop" id="drop" hidden>
-        <span>اسحب ملف PDF أو EPUB هني، أو استخدم زر «أضف كتاب».</span>
+        <span>فلّت الملف هني ويتضاف للمكتبة.</span>
         <span class="hint" id="dropHint"></span>
       </div>
 
@@ -544,7 +672,17 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <div class="cats" id="catBar" role="group" aria-label="الأقسام"></div>
       <div class="cat-tools" id="catTools" hidden></div>
       <section class="poetry" id="poetry" hidden aria-labelledby="poetryH">
-        <div>
+        <div class="vs" id="verseFind">
+          <h2 id="verseH">ابحث عن بيت</h2>
+          <p class="hint">اكتب البيت أو أي جزء منه، من الصدر أو العجز أو بينهم، ويطلع لك الكتاب والصفحة والبيت. يدوّر في الدواوين أول وبعدين في باقي كتب المكتبة. ما يفرق معه التشكيل ولا الهمزات، ويتحمل كلمة غلط أو ناقصة، ويقرا چ وگ بالشعبي مثل ك وق.</p>
+          <form class="row" id="verseForm">
+            <input type="search" id="verseQ" dir="rtl" placeholder="مثلاً: خيار إذا عدوا وثامنهم كلب" aria-label="البيت أو جزء منه">
+            <button class="btn primary" type="submit">دوّر</button>
+          </form>
+          <p class="status" id="verseStatus" role="status"></p>
+          <div id="verseOut"></div>
+        </div>
+        <div class="vs-sep">
           <h2 id="poetryH">ميزان الشعر</h2>
           <p class="hint">اكتب بيت أو أكثر، فصيح أو شعبي. كل بيت في سطر، وافصل بين الشطرين بـ * أو ... أو حطهم في سطرين. يطلع لك البحر والتفعيلات والتقطيع. أو سجّل القصيدة بصوتك بلحنها (دقيقة بالأكثر)، ويتقطّع البيت على اللحن: الحرف اللي تمدّه بصوتك ينحسب مد.</p>
         </div>
@@ -607,6 +745,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <div class="rawi-prof" id="rawiProf" hidden></div>
         <p class="rawi-note" id="rawiSrc"></p>
       </section>
+      <div class="home" id="home" hidden></div>
       <ul class="shelf" id="shelf" aria-label="الكتب"></ul>
 
       <ul class="features" aria-label="المزايا">
@@ -621,9 +760,9 @@ details.item summary { cursor: pointer; font-weight: 500; }
   <section id="readView" hidden aria-label="القارئ">
     <header class="rbar">
       <div class="rtitle">
-        <button class="btn ghost small" id="backBtn" aria-label="رجوع للمكتبة">
+        <button class="btn" id="backBtn" aria-label="رجوع للصفحة الرئيسية">
           <svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-          المكتبة
+          الرئيسية
         </button>
         <h2 id="rTitle"></h2>
         <span class="rpos" id="rPos"></span>
@@ -795,6 +934,21 @@ details.item summary { cursor: pointer; font-weight: 500; }
         </div>
       </aside>
     </div>
+    <!-- phone: four buttons at the bottom; «أدوات» opens the rest -->
+    <nav class="rnav" id="rnav" aria-label="أدوات القارئ">
+      <div class="rsheet" id="rTools" hidden role="group" aria-label="أدوات">
+        <button type="button" data-open="summary">لخّص</button>
+        <button type="button" data-open="tashkeel">تشكيل</button>
+        <button type="button" data-open="quiz">اختبرني</button>
+        <button type="button" data-open="rawi">راوي</button>
+        <button type="button" id="rtAlt" hidden></button>
+        <span class="rt-zoom"><button type="button" id="rtZoomOut" aria-label="تصغير">−</button><button type="button" id="rtZoomIn" aria-label="تكبير">+</button></span>
+      </div>
+      <button type="button" id="rnBm"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>علامة</button>
+      <button type="button" data-open="search"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>بحث</button>
+      <button type="button" data-open="notes"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 9h6M9 13h6"/></svg>ملاحظاتي</button>
+      <button type="button" id="rnTools" aria-expanded="false" aria-controls="rTools"><svg class="icon" viewBox="0 0 24 24"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>أدوات</button>
+    </nav>
   </section>
 
   <div id="selbar" hidden role="toolbar" aria-label="أدوات النص المحدد">
@@ -824,7 +978,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
   </header>
   <div class="gd-body">
     <h2 class="gd-h" id="guideH">هلا فيك في مشكاة</h2>
-    <p class="gd-sub">هذي طريقة استخدام مشكاة باختصار. تقدر ترجع لها أي وقت من زر «طريقة الاستخدام» فوق في المكتبة.</p>
+    <p class="gd-sub">هذي طريقة استخدام مشكاة باختصار. تقدر ترجع لها أي وقت من زر القائمة (☰) فوق في المكتبة، وبعدين «طريقة الاستخدام».</p>
     <div class="gd-vid" id="guideVidBox">
       <video id="guideVid" controls playsinline preload="metadata" poster="/media/meshkah-guide.jpg">
         <source src="/media/meshkah-guide.mp4" type="video/mp4">
@@ -1165,14 +1319,31 @@ const COVER_TONES = { 'القرآن الكريم': ['#1c4f3f', '#235c49', '#1742
   'عقائد': ['#27406b', '#2f4c7d', '#1f3457'], 'أصول الفقه': ['#6a3a1a', '#7a4522', '#573015'], 'أدعية وزيارات': ['#1f5560', '#28656f', '#194650'],
   'أخلاق': ['#4a5a24', '#57692c', '#3c4a1d'], 'تاريخ': ['#5b4a3a', '#6a5745', '#4a3c2f'], 'فلسفة ومنطق': ['#3a3f5c', '#464c6d', '#2f344c'], 'أدب': ['#5c2f4f', '#6c395d', '#4a2540'],
   'رجال': ['#3e2d52', '#4a3662', '#332545'], 'سيرة': ['#6b4a1c', '#7a5622', '#5a3e17'], 'لغة عربية': ['#24524f', '#2c605c', '#1d4441'], 'شعر': ['#6a2340', '#7a2b4b', '#581d35'] };
+// الغلاف: لون القسم، ورسمة القسم تحت، وأول حرف من اسم الكتاب كبير وباهت فوق.
+// الرسمات رموز SVG في #coverArt، فكل غلاف يستعملها بدون ما ينزّل صورة.
+const COVER_SCENE = { 'القرآن الكريم': 'quran', 'عقائد': 'aqaid', 'فقه': 'fiqh', 'أصول الفقه': 'usul', 'روايات': 'hadith', 'أدعية وزيارات': 'dua',
+  'أخلاق': 'akhlaq', 'رجال': 'rijal', 'سيرة': 'sira', 'تاريخ': 'tarikh', 'فلسفة ومنطق': 'falsafa', 'لغة عربية': 'lugha', 'أدب': 'adab', 'شعر': 'shir' };
+function coverLetter(t) {
+  const w = norm(t).replace(/^(?:وال|ال)(?=\S{2})/, '').replace(/[^ء-ي]/g, '');
+  return (w[0] || '').replace(/[أإآ]/, 'ا');
+}
 function bookCover(b, tw) {
   const { base, vol } = volSplit(b);
+  const cut = base.split(/\s+[-–—]\s+/);
+  const title = cut[0], author = cut.length > 1 ? cut.slice(1).join(' - ') : '';
   const tones = COVER_TONES[catOf(b)] || ['#2f3b37', '#3a4843', '#26302d'];
   let h = 0; for (const ch of base) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const scene = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  scene.setAttribute('class', 'sc'); scene.setAttribute('viewBox', '0 0 200 175'); scene.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#sc-' + (COVER_SCENE[catOf(b)] || 'none')); scene.append(use);
+  const lines = Math.min(3, Math.ceil(title.length / 11));
   return el('div', { class: 'cover', style: `--c:${tones[h % tones.length]}`, 'aria-hidden': 'true' },
-    el('span', { class: 'orn' }),
-    el('span', { class: 'ct', text: base }),
-    vol ? el('span', { class: 'cv', text: 'ج ' + num(vol) }) : null,
+    el('span', { class: 'cl', text: coverLetter(title) }),
+    scene,
+    el('span', { class: 'ct', text: title }),
+    author ? el('span', { class: 'ca', style: `top:${18 + lines * 16.5}cqw`, text: author }) : null,
+    vol ? el('span', { class: 'cv', text: 'الجزء ' + num(vol) }) : null,
     el('span', { class: 'cf', text: tw ? 'PDF+نص' : fmtLabel(b.format) }));
 }
 function renderLibrary() {
@@ -1191,11 +1362,50 @@ function renderLibrary() {
   books.sort(byAlpha); // every section, not only «الكل»
   $('#libSearchBox').hidden = all.length < 2;
   $('#libCount').textContent = q ? `${num(books.length)} من ${num(all.length)}` : '';
+  const home = catSel === 'all' && !q && !homeGrid && all.length > 1;
+  $('#home').hidden = !home; shelf.hidden = home;
+  if (home) { renderHome(all); return; }
   for (const b of books) shelf.append(bookCard(b));
   if (!all.length) shelf.append(el('li', { class: 'shelf-empty', text: !libLoaded ? 'يحمّل المكتبة…' : canAdd() ? 'المكتبة فاضية. اضغط «أضف كتاب».' : 'ما فيه كتب للحين. أول ما يضيف صاحب المكتبة كتاب بيطلع لك هني.' }));
   else if (!books.length) shelf.append(el('li', { class: 'shelf-empty', text: q ? `ما لقيت كتاب اسمه «${q}»${catSel === 'all' ? '' : ' في هالقسم'}.` : catSel === 'شعر' ? 'ما فيه كتب شعر للحين. تقدر تستخدم ميزان الشعر فوق.' : catSel === 'رجال' ? 'ما فيه كتب رجال في مكتبتك للحين. تقدر تبحث عن أي راوٍ في «راوي» فوق.' : 'ما فيه كتب في هالقسم للحين.' }));
 }
 $('#libQ').addEventListener('input', debounce(renderLibrary, 120));
+/* Home («الكل» with no search): «كمّل القراءة», then a shelf of covers for every section. A cover opens the book
+   where it was left: the text version if that was read last. «الكل ›» opens the section as cards. */
+let homeGrid = false; // «اعرض كل الكتب» swaps the shelves for the full list of cards, until a section is picked
+const HOME_MAX = 24;
+const lastReadOf = b => Math.max(b.lastRead || 0, (twinOf(b) || {}).lastRead || 0);
+function homeCover(b) {
+  const tw = twinOf(b);
+  const cur = tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b;
+  const pct = Math.round((cur.progress || 0) * 100);
+  return el('li', {}, el('button', { type: 'button', class: 'hb', 'aria-label': b.title, title: b.title, onclick: () => openBook(cur.id) },
+    bookCover(b, tw),
+    cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null));
+}
+function homeRow(title, list, total, onAll) {
+  const more = onAll && total > list.length;
+  return el('section', { class: 'hrow', 'aria-label': title },
+    el('div', { class: 'hrow-h' }, el('h2', { text: title }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
+      onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
+    el('ul', { class: 'hstrip' }, list.map(homeCover),
+      more ? el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' }))) : null));
+}
+function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
+function renderHome(all) {
+  const box = $('#home'); box.textContent = '';
+  const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
+  if (recent.length) box.append(homeRow('كمّل القراءة', recent));
+  for (const c of CATS) {
+    const list = all.filter(b => catOf(b) === c).sort(byAlpha);
+    if (list.length) box.append(homeRow(c, list.slice(0, HOME_MAX), list.length, () => homeOpen(c)));
+  }
+  const none = all.filter(b => !catOf(b)).sort(byAlpha);
+  if (none.length) box.append(canAdd()
+    ? homeRow('بدون قسم', none.slice(0, HOME_MAX), none.length, () => homeOpen('none'))
+    : homeRow('كتب ثانية', none, none.length));
+  box.append(el('button', { type: 'button', class: 'btn home-all', onclick: () => { homeGrid = true; renderLibrary(); } }, `اعرض كل الكتب (${num(all.length)})`));
+}
 // A converted PDF and its text version ("<id>-tsh") show as one book with two views.
 const twinOf = b => (b && !b.id.endsWith(TSH_SUFFIX) && S.books.get(b.id + TSH_SUFFIX)) || null;
 const baseOf = b => (b && b.id.endsWith(TSH_SUFFIX) && S.books.get(b.id.slice(0, -TSH_SUFFIX.length))) || null;
@@ -1462,7 +1672,6 @@ const CATS = ['القرآن الكريم', 'عقائد', 'فقه', 'أصول ا�
 const CAT_PATH = '_meta/categories.json';
 S.cats = {};
 let catSel = 'all';
-try { catSel = localStorage.getItem('meshkah.cat') || 'all'; } catch { /* private mode */ }
 function catOf(b) {
   const c = S.cats[b.id] || (b.id.endsWith(TSH_SUFFIX) ? S.cats[b.id.slice(0, -TSH_SUFFIX.length)] : '');
   return CATS.includes(c) ? c : '';
@@ -1486,7 +1695,7 @@ function setCat(b, c) {
   saveCats().catch(e => { console.warn(e); toast('ما قدرت أحفظ القسم. ' + errText(e)); });
 }
 function pickCat(v) {
-  catSel = v;
+  catSel = v; homeGrid = false;
   try { localStorage.setItem('meshkah.cat', v); } catch { /* ignore */ }
   renderLibrary();
 }
@@ -2117,10 +2326,16 @@ async function clsIndex() {
 }
 async function clsUpload(v) {
   const r = await fetch('/data/classics/' + v.file); if (!r.ok) throw new Error('ما قدرت أحمّل ' + v.title);
-  const src = await r.json();
-  const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
   const id = clsId(v), path = clsPath(v), old = S.books.get(id) && S.books.get(id).assetId;
-  const blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: 'OpenITI' })], { type: 'application/json' });
+  let blob;
+  if (/\.epub$/i.test(v.file)) {
+    // a book typed from its scanned pages ships as a ready EPUB: pack it like an added EPUB file
+    blob = await packEpub(new File([await r.blob()], v.title + '.epub', { type: 'application/epub+zip' }));
+  } else {
+    const src = await r.json();
+    const chapters = src.pages.map((t, k) => ({ title: `صفحة ${num(src.pno[k])}`, html: pageHtml(src.pno[k], t) }));
+    blob = new Blob([JSON.stringify({ v: 2, title: v.title, chapters, pno: src.pno, source: v.src || 'OpenITI' })], { type: 'application/json' });
+  }
   const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json', upsert: true });
   if (up.error) throw up.error;
   const { error } = await sb.from('midad_books').upsert({ id, title: v.title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
@@ -2838,6 +3053,147 @@ function bksShow() {
   }
   if (BKS.rows.length && BKS.rows.length < BKS.total) out.append(el('button', { class: 'btn', disabled: BKS.busy, text: BKS.busy ? 'يحمّل…' : 'اعرض المزيد', onclick: () => bksRun(BKS.rows.length) }));
 }
+/* ================= بحث الأبيات: a verse, or part of it, → the book, page and verse ================= */
+// Searches every page of the library's text books (midad_pages) with midad_verse_find (tools/verse/verse.sql):
+// the words in order first, then pages that have all the verse's words but one, close together.
+// The books of the poetry section come first.
+const VFOLK = { 'چ': 'ك', 'گ': 'ق', 'ڤ': 'ف', 'پ': 'ب', 'ژ': 'ز', 'ک': 'ك', 'ی': 'ي', 'ۀ': 'ه', 'ە': 'ه', 'ڨ': 'ق' };
+// folk and Persian letters as the Arabic ones; one letter for one, so the places in the text stay the same
+const vfold = s => String(s || '').replace(/[چگڤپژکیۀەڨ]/g, c => VFOLK[c]);
+function vForms(w) { // the forms a typed word takes in the books (as midad_vforms in the database)
+  if (w.length < 2) return new Set([w]);
+  const b = [w], o = new Set();
+  if (w.length >= 4 && /^[وف]/.test(w)) b.push(w.slice(1));
+  for (const x of b) {
+    for (const p of ['', 'و', 'ف', 'ب', 'ل', 'ك']) o.add(p + x);
+    if (x.startsWith('ال') && x.length > 3) for (const p of ['لل', 'ولل', 'فلل']) o.add(p + x.slice(2));
+  }
+  return o;
+}
+// where the verse is in a page's text: {a, z, exact, hits} (hits: the matched words, for <mark>), or null
+function verseLocate(text, q) {
+  const qw = tokenize(vfold(q)).map(t => t.w).slice(0, 16); if (!qw.length) return null;
+  const toks = tokenize(vfold(text)), forms = qw.map(vForms), n = qw.length;
+  for (let i = 0; i + n <= toks.length; i++) {
+    let k = 0; while (k < n && forms[k].has(toks[i + k].w)) k++;
+    if (k === n) return { a: toks[i].a, z: toks[i + n - 1].z, exact: true, hits: toks.slice(i, i + n) };
+  }
+  let best = null;
+  for (let i = 0; i < toks.length; i++) {
+    if (!forms.some(f => f.has(toks[i].w))) continue;
+    const got = new Set(), hits = [];
+    for (let j = i; j < Math.min(toks.length, i + n + 3); j++) {
+      const k = forms.findIndex((f, x) => !got.has(x) && f.has(toks[j].w));
+      if (k >= 0) { got.add(k); hits.push(toks[j]); }
+    }
+    if (!best || got.size > best.n) best = { n: got.size, hits };
+  }
+  if (!best || best.n < Math.max(2, n - 1) && best.n < n) return null;
+  return { a: best.hits[0].a, z: best.hits[best.hits.length - 1].z, exact: false, hits: best.hits };
+}
+// the lines to show: the verse's line(s), with the line before and after it in grey; a long line of prose
+// is cut to the words around the verse
+function verseLines(text, loc) {
+  const ls = text.lastIndexOf('\n', loc.a - 1) + 1; let le = text.indexOf('\n', loc.z); if (le < 0) le = text.length;
+  if (le - ls > 400) {
+    let s = Math.max(ls, loc.a - 120), e = Math.min(le, loc.z + 160);
+    if (s > ls) s = text.indexOf(' ', s) + 1 || s; if (e < le) e = Math.max(loc.z, text.lastIndexOf(' ', e));
+    return [{ s, e, ctx: false, pre: s > ls, post: e < le }];
+  }
+  const out = [], add = (s, e, ctx) => {
+    for (let i = s; i < e;) {
+      let j = text.indexOf('\n', i); if (j < 0 || j > e) j = e;
+      if (/\p{L}/u.test(text.slice(i, j)) && j - i <= 400) out.push({ s: i, e: j, ctx });
+      i = j + 1;
+    }
+  };
+  const ps = ls > 0 ? text.lastIndexOf('\n', ls - 2) + 1 : ls;
+  let ne = le < text.length ? text.indexOf('\n', le + 1) : -1; if (ne < 0) ne = text.length;
+  if (ps < ls) add(ps, ls - 1, true);
+  add(ls, le, false);
+  if (le < ne) add(le + 1, ne, true);
+  return out;
+}
+function markRange(text, s, e, hits) {
+  // the words next to each other in one mark, with the tashkeel after a word's last letter
+  const spans = [];
+  for (const h of hits) {
+    let z = h.z; while (z < text.length && /[\u064b-\u065f\u0670]/.test(text[z])) z++;
+    const last = spans[spans.length - 1];
+    if (last && /^[\s،,]*$/.test(text.slice(last.z, h.a))) last.z = z; else spans.push({ a: h.a, z });
+  }
+  const f = document.createDocumentFragment(); let i = s;
+  for (const h of spans) {
+    if (h.z <= i || h.a >= e) continue;
+    const a = Math.max(h.a, i), z = Math.min(h.z, e);
+    if (a > i) f.append(text.slice(i, a));
+    f.append(el('mark', { text: text.slice(a, z) })); i = z;
+  }
+  if (i < e) f.append(text.slice(i, e));
+  return f;
+}
+// one line: a verse («صدر % عجز %», «صدر ||| عجز», «صدر * عجز») as صدر and عجز, anything else as it is
+function verseLineEl(text, ln, hits) {
+  const seg = text.slice(ln.s, ln.e), parts = [], re = /\s*(?:%+|\|\|\||\*(?:\s*\*)*)\s*/g; let p = 0, m;
+  while ((m = re.exec(seg))) { if (m.index > p) parts.push([ln.s + p, ln.s + m.index]); p = m.index + m[0].length; }
+  if (p < seg.length) parts.push([ln.s + p, ln.e]);
+  const halves = parts.filter(([a, z]) => /\p{L}/u.test(text.slice(a, z)));
+  const cls = ln.ctx ? 'ctx' : '';
+  if (halves.length >= 2 && !ln.pre && !ln.post)
+    return el('div', { class: 'bayt ' + cls }, el('span', { class: 'sadr' }, markRange(text, ...halves[0], hits)), ' ',
+      el('span', { class: 'ajz' }, halves.slice(1).map(h => markRange(text, ...h, hits))));
+  return el('div', { class: cls }, ln.pre ? '… ' : '', halves.length ? markRange(text, halves[0][0], halves[halves.length - 1][1], hits) : seg, ln.post ? ' …' : '');
+}
+var VS = { q: '', rows: [], total: 0, nb: 0, part: false, seq: 0, busy: false, err: '' };
+const verseNorm = q => norm(vfold(q));
+async function verseRun(off) {
+  const q = $('#verseQ').value.trim(), seq = ++VS.seq;
+  if (!off) { VS.rows = []; VS.total = VS.nb = 0; VS.part = false; VS.q = q; }
+  VS.err = '';
+  if (!verseNorm(q)) { VS.busy = false; VS.err = 'اكتب البيت أو كلمات منه.'; verseShow(); return; }
+  if (verseNorm(q).split(' ').length === 1 && verseNorm(q).length < 3) { VS.err = 'اكتب كلمتين أو أكثر من البيت.'; verseShow(); return; }
+  VS.busy = true; verseShow();
+  try {
+    const pri = [...S.books.values()].filter(b => catOf(b) === 'شعر').map(b => b.id);
+    const { data, error } = await sb.rpc('midad_verse_find', { q: VS.q, books: null, pri, lim: 20, off });
+    if (error) throw error;
+    if (seq !== VS.seq) return;
+    VS.rows = VS.rows.concat(data || []);
+    if (data && data.length) { VS.total = Number(data[0].total); VS.nb = Number(data[0].nb); VS.part = !!data[0].part; }
+  } catch (e) { if (seq === VS.seq) VS.err = errText(e); }
+  finally { if (seq === VS.seq) { VS.busy = false; verseShow(); } }
+}
+function verseShow() {
+  const st = $('#verseStatus'), out = $('#verseOut');
+  out.textContent = ''; st.className = VS.err ? 'status err' : 'status';
+  if (VS.err) { st.textContent = VS.err; return; }
+  if (VS.busy && !VS.rows.length) { st.textContent = 'يدوّر عن البيت في الكتب…'; return; }
+  if (!VS.q) { st.textContent = ''; return; }
+  const exact = VS.rows.filter(r => r.exact).length;
+  st.textContent = !VS.total ? 'ما لقيت البيت. تأكد من الكلمات، أو اكتب جزء أقصر منه.'
+    : `لقيته في ${VS.part ? 'أكثر من ' : ''}${num(VS.total)} صفحة من ${num(VS.nb)} كتاب.` + (VS.rows.length && !exact ? ' ما لقيته بنفس الكلمات بالضبط، فهذي أقرب الأبيات له.' : '');
+  const pri = new Set([...S.books.values()].filter(b => catOf(b) === 'شعر').map(b => b.id));
+  let part = '';
+  for (const r of VS.rows) {
+    const b = S.books.get(r.bk); if (!b) continue;
+    const p = !r.exact ? 'قريب منه، فيه كلمة مختلفة أو ناقصة' : pri.has(r.bk) ? 'في كتب الشعر' : 'في كتب ثانية';
+    if (p !== part) { part = p; out.append(el('h3', { class: 'vs-part', text: p })); }
+    const loc = verseLocate(r.t, VS.q), lines = el('div', { class: 'vs-lines' });
+    if (loc) for (const ln of verseLines(r.t, loc)) lines.append(verseLineEl(r.t, ln, loc.hits));
+    out.append(el('button', { class: 'hv-src vs-hit', type: 'button', title: 'افتح الصفحة', onclick: () => verseOpen(r, VS.q) },
+      el('span', { class: 't', text: baseOf(b) ? baseOf(b).title : b.title }), el('span', { class: 'c', text: `ص${hadNum(r.p)}` }),
+      r.exact ? null : el('span', { class: 'near', text: 'قريب' }), lines));
+  }
+  if (VS.rows.length && VS.rows.length < VS.total) out.append(el('button', { class: 'btn', type: 'button', disabled: VS.busy, text: VS.busy ? 'يحمّل…' : 'اعرض المزيد', onclick: () => verseRun(VS.rows.length) }));
+}
+// open the book at the page, with the verse selected
+async function verseOpen(r, q) {
+  await openBook(r.bk, { u: r.u, f: 0 });
+  const c = S.cur; if (!c || c.b.id !== r.bk) return;
+  try { const text = await c.R.getText(r.u), loc = verseLocate(text, q); if (loc) c.R.jump(r.u, loc.a, loc.z, text.length); } catch { /* the page is open anyway */ }
+}
+$('#verseForm').addEventListener('submit', e => { e.preventDefault(); verseRun(0); });
+
 // admin: put a new text book into the search, page by page
 async function bksIndex(id, blob) {
   if (!Meta.canAdd || BKS_SKIP.test(id)) return;
@@ -4194,11 +4550,14 @@ async function openBook(id, at) {
   }
   closeReader();
   showView('read');
+  // a «#read» entry in the history, so the phone's back gesture returns to the home page instead of leaving مشكاة
+  try { if (location.hash === '#read') history.replaceState({ read: 1 }, '', '#read'); else history.pushState({ read: 1 }, '', '#read'); } catch { /* ignore */ }
   $('#rTitle').textContent = baseOf(b) ? baseOf(b).title : b.title; $('#rPos').textContent = '';
   const alt = baseOf(b) || twinOf(b), av = $('#altView');
   av.hidden = !alt; av.textContent = baseOf(b) ? 'شكل الكتاب' : 'اقرأه كنص';
   av.title = baseOf(b) ? 'افتح نفس الصفحة بشكل الكتاب الأصلي' : 'افتح نفس الصفحة كنص يكبر خطه';
   av.onclick = alt ? () => { const u = S.cur ? S.cur.R.current().u : 0; openBook(alt.id, { u, f: 0 }); } : null;
+  $('#rtAlt').hidden = !alt; $('#rtAlt').textContent = av.textContent;
   const ld = $('#loading'); ld.hidden = false; ld.textContent = 'جاري فتح الكتاب…';
   const scroller = $('#scroller'); scroller.textContent = ''; scroller.scrollTop = 0;
   try {
@@ -4242,7 +4601,7 @@ function closeReader() {
   if (ro) { ro.disconnect(); ro = null; }
   S.cur = null; S.lastSel = null; S.selRange = null;
   $('#idxNote').hidden = true;
-  closeDrawer();
+  closeDrawer(); rToolsShow(false);
 }
 function savePos(now) {
   const c = S.cur; if (!c) return;
@@ -4329,16 +4688,23 @@ function openDrawer(tab, focusId) {
   $('#drawer').hidden = false; S.tab = tab;
   $$('.tabs [role="tab"]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === tab)));
   $$('.panel[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== tab; });
-  $$('.rtools [data-open]').forEach(t => t.setAttribute('aria-pressed', String(t.dataset.open === tab)));
+  $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', String(t.dataset.open === tab)));
+  rToolsShow(false);
   if (tab === 'notes') refreshNotes(focusId);
   if (tab === 'search') setTimeout(() => $('#q').focus({ preventScroll: true }), 50);
 }
-function closeDrawer() { $('#drawer').hidden = true; $$('.rtools [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
+function closeDrawer() { $('#drawer').hidden = true; $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
+function rToolsShow(on) { $('#rTools').hidden = !on; $('#rnTools').setAttribute('aria-expanded', String(on)); }
 $$('.tabs [role="tab"]').forEach(t => t.addEventListener('click', () => openDrawer(t.dataset.tab)));
-$$('.rtools [data-open]').forEach(t => t.addEventListener('click', () => {
+$$('.rtools [data-open], #rnav [data-open]').forEach(t => t.addEventListener('click', () => {
   if (!$('#drawer').hidden && S.tab === t.dataset.open) closeDrawer(); else openDrawer(t.dataset.open);
 }));
 $('#drawerClose').addEventListener('click', closeDrawer);
+$('#rnTools').addEventListener('click', () => { const on = $('#rTools').hidden; if (on) closeDrawer(); rToolsShow(on); });
+$('#rnBm').addEventListener('click', () => { rToolsShow(false); addBookmark(''); });
+$('#rtAlt').addEventListener('click', () => { rToolsShow(false); $('#altView').click(); });
+$('#rtZoomIn').addEventListener('click', () => zoom(1));
+$('#rtZoomOut').addEventListener('click', () => zoom(-1));
 
 /* chips */
 function chipVal(sel) { const b = $(sel + ' [aria-pressed="true"]'); return b ? b.dataset.v : null; }
@@ -4859,7 +5225,16 @@ $('#bmQuick').addEventListener('click', () => addBookmark(''));
 $('#bmForm').addEventListener('submit', e => { e.preventDefault(); addBookmark($('#bmNote').value.trim()); $('#bmNote').value = ''; });
 
 /* ================= reader chrome ================= */
-$('#backBtn').addEventListener('click', () => { closeReader(); showView('lib'); });
+// «الرئيسية» and the back gesture both close the book and land on the home page: «كمّل القراءة» and the shelves
+function goHome() {
+  closeReader();
+  catSel = 'all'; homeGrid = false; $('#libQ').value = '';
+  try { localStorage.setItem('meshkah.cat', 'all'); } catch { /* ignore */ }
+  showView('lib'); $('#libView').scrollTo({ top: 0 });
+}
+$('#backBtn').addEventListener('click', () => { if (location.hash === '#read') history.back(); else goHome(); });
+window.addEventListener('popstate', () => { if (!$('#readView').hidden && location.hash !== '#read') goHome(); });
+if (location.hash === '#read') try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ }
 $('#scroller').addEventListener('scroll', debounce(updatePos, 200), { passive: true });
 $('#scroller').addEventListener('scroll', debounce(() => savePos(false), 1500), { passive: true });
 /* text size: the + − buttons and a two-finger pinch. The text grows and wraps again, so no word goes off
@@ -4963,6 +5338,32 @@ function maybeShowGuide(user) {
   vid.addEventListener('error', noVideo);
 })();
 $('#guideBtn').addEventListener('click', openGuide);
+
+/* ================= القائمة: الحساب وأدوات المكتبة والإعدادات ================= */
+function menuOpen(on) {
+  $('#menuPanel').hidden = !on; $('#menuVeil').hidden = !on;
+  $('#menuBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on) { showSettings(); $('#menuClose').focus(); } else $('#menuBtn').focus();
+}
+$('#menuBtn').addEventListener('click', () => menuOpen($('#menuPanel').hidden));
+$('#menuClose').addEventListener('click', () => menuOpen(false));
+$('#menuVeil').addEventListener('click', () => menuOpen(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#menuPanel').hidden) menuOpen(false); });
+// الأزرار اللي تفتح شي ثاني تسكّر القائمة وراها
+['#guideBtn', '#convAllBtn', '#biharBtn', '#classicsBtn', '#hadIdxBtn'].forEach(id => $(id).addEventListener('click', () => { if (!$('#menuPanel').hidden) menuOpen(false); }));
+function setTheme(v) {
+  if (v === 'light' || v === 'dark') document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('meshkah.theme', v); } catch { /* ignore */ }
+  showSettings();
+}
+function showSettings() {
+  let t = 'auto'; try { t = localStorage.getItem('meshkah.theme') || 'auto'; } catch { /* ignore */ }
+  $('#themeSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.themeV === t ? 'true' : 'false'));
+  $('#setFsVal').textContent = num(Math.round(S.fs * 100)) + '٪';
+}
+$('#themeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTheme(b.dataset.themeV); });
+$('#setFsDown').addEventListener('click', () => { setSize(S.fs - 0.1, true); showSettings(); });
+$('#setFsUp').addEventListener('click', () => { setSize(S.fs + 0.1, true); showSettings(); });
 if (location.hash === '#guide') openGuide(); // رابط مباشر لصفحة الشرح
 $('#guideSkip').addEventListener('click', closeGuide);
 $('#guideDone').addEventListener('click', closeGuide);
@@ -5005,8 +5406,30 @@ function authMode(m, keepStatus) {
 }
 function authSentShow(email) {
   $('#sentTo').textContent = email;
-  $('#sentStatus').textContent = '';
+  $('#sentStatus').className = 'status'; $('#sentStatus').textContent = '';
+  $('#otpCode').value = '';
   $('#authForm').hidden = true; $('#authSent').hidden = false;
+  setTimeout(() => $('#otpCode').focus(), 50);
+}
+// The confirmation mail carries a code, not a link: a lone link to an unknown address is what lands mail in spam.
+const OTP_DIGITS = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9' };
+function otpClean(v) { return String(v || '').replace(/[٠-٩۰-۹]/g, d => OTP_DIGITS[d]).replace(/\D/g, ''); }
+async function otpVerify() {
+  const email = $('#sentTo').textContent, token = otpClean($('#otpCode').value), st = $('#sentStatus');
+  st.className = 'status';
+  if (token.length < 6) { st.className = 'status err'; st.textContent = 'اكتب الرمز كامل مثل ما هو في الرسالة.'; return; }
+  st.textContent = 'يتأكد…'; $('#otpGo').disabled = true;
+  let r = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  if (r.error) r = await sb.auth.verifyOtp({ email, token, type: 'signup' });
+  $('#otpGo').disabled = false;
+  if (r.error || !r.data || !r.data.session) {
+    const m = (r.error && r.error.message) || '';
+    st.className = 'status err';
+    st.textContent = /expired|invalid|not found/i.test(m) || !m ? 'الرمز غلط أو انتهى. تأكد منه، أو اضغط «أعد إرسال الرمز».' : AUTH_ERR(m);
+    return;
+  }
+  st.textContent = '';
+  startApp(r.data.session.user);
 }
 async function authSubmit() {
   const kind = $('#authForm').dataset.mode;
@@ -5036,7 +5459,7 @@ async function authSubmit() {
   if (error) {
     const m = error.message || '';
     if (kind === 'up' && /already registered|already been registered/i.test(m)) { authMode('in', true); return bad('هالإيميل عنده حساب من قبل. اكتب كلمة السر واضغط «دخول».'); }
-    if (kind === 'in' && /confirm/i.test(m)) { authSentShow(email); $('#sentStatus').textContent = 'حسابك موجود بس الإيميل للحين ما تأكد.'; return; }
+    if (kind === 'in' && /confirm/i.test(m)) { authSentShow(email); $('#sentStatus').textContent = 'حسابك موجود بس الإيميل للحين ما تأكد. اكتب الرمز اللي وصلك، أو اضغط «أعد إرسال الرمز».'; return; }
     return bad(AUTH_ERR(m));
   }
   // Supabase answers a sign-up for an email that already has an account with no error and no identities
@@ -5052,13 +5475,15 @@ $('#tabIn').addEventListener('click', () => authMode('in'));
 $('#tabUp').addEventListener('click', () => authMode('up'));
 $('#toUp').addEventListener('click', () => authMode('up'));
 $('#sentLogin').addEventListener('click', () => { authMode('in'); $('#authPass').focus(); });
+$('#otpForm').addEventListener('submit', e => { e.preventDefault(); otpVerify(); });
+$('#otpCode').addEventListener('input', e => { const v = otpClean(e.target.value); if (v !== e.target.value) e.target.value = v; });
 $('#sentResend').addEventListener('click', async e => {
   const b = e.currentTarget, st = $('#sentStatus');
   b.disabled = true; st.className = 'status'; st.textContent = 'يرسل…';
   const { error } = await sb.auth.resend({ type: 'signup', email: $('#sentTo').textContent, options: { emailRedirectTo: location.origin + location.pathname } });
   b.disabled = false;
   if (error) { st.className = 'status err'; st.textContent = AUTH_ERR(error.message || ''); }
-  else st.textContent = 'انرسلت رسالة جديدة. شوف إيميلك.';
+  else { st.textContent = 'انرسل رمز جديد. استخدم الرمز اللي في آخر رسالة.'; $('#otpCode').value = ''; $('#otpCode').focus(); }
 });
 $('#showPass').addEventListener('change', e => { const t = e.target.checked ? 'text' : 'password'; $('#authPass').type = t; $('#authPass2').type = t; });
 if (/^#signup$/.test(location.hash)) authMode('up');
