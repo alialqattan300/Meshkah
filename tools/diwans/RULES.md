@@ -16,3 +16,9 @@ Do NOT write the running header or the page-number frame text other than in `@@`
 Use western digits only in `@@`; keep the book's own digits (٠١٢…) everywhere else as printed.
 
 Procedure for EVERY page: (1) Read the image with the Read tool and write the file. (2) Read the image AGAIN and compare your file word by word, including diacritics; fix any difference with Edit. If a word is truly unreadable write it as best you can and append `⟦?⟧` right after it. Work page by page; do not skip pages. Do not read the PDF directly; use the jpg pages.
+
+Extra layout cases:
+- A verse printed in three columns (two halves plus a refrain on the left): `a ||| b ||| c`.
+- Separators like «* * *» on their own line: `|| * * *`.
+- A verse printed as two staggered lines (first flush right, second indented): pair them into one `right ||| left` line.
+- Prose books: keep every paragraph; quoted verses inside prose still use `|||`.
