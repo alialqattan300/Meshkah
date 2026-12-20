@@ -4,12 +4,30 @@ import { resolveMx, resolve4, resolve6 } from 'node:dns/promises';
 
 const EMAIL_RE = /^[^\s@]+@([^\s@]+\.[^\s@]+)$/;
 
+// A light brake on abuse: at most 20 checks a minute from one address, per server instance.
+// (Each Vercel instance keeps its own count; a Vercel Firewall rate-limit rule covers all of them.)
+const WINDOW_MS = 60_000, MAX_PER_WINDOW = 20;
+const hits = new Map();
+function tooMany(ip) {
+  const now = Date.now();
+  if (hits.size > 5000) for (const [k, v] of hits) if (now - v.start > WINDOW_MS) hits.delete(k);
+  const h = hits.get(ip);
+  if (!h || now - h.start > WINDOW_MS) { hits.set(ip, { start: now, n: 1 }); return false; }
+  return ++h.n > MAX_PER_WINDOW;
+}
+
 async function hasAny(fn, domain) {
   try { return (await fn(domain)).length > 0; } catch { return false; }
 }
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ code: 'method_not_allowed' });
+  // Only the app's own sign-up form: JSON from the same site (other sites can't send JSON without CORS).
+  if (!/^application\/json/i.test(req.headers['content-type'] || '')) return res.status(415).json({ code: 'invalid_request' });
+  const origin = req.headers.origin;
+  if (origin && origin !== `https://${req.headers.host}` && origin !== `http://${req.headers.host}`) return res.status(403).json({ code: 'forbidden' });
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || '';
+  if (tooMany(ip)) return res.status(429).json({ code: 'rate_limited' });
   const body = typeof req.body === 'string' ? safeJson(req.body) : req.body || {};
   const email = String(body.email || '').trim().toLowerCase();
   const m = email.length <= 254 && email.match(EMAIL_RE);
