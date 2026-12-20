@@ -634,6 +634,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
             <button class="btn ghost small" id="guideBtn" type="button">طريقة الاستخدام</button>
             <button class="btn ghost small" id="signOutBtn" type="button">خروج</button>
           </div>
+          <div class="mp-row" id="delAcct">
+            <button class="btn ghost small" id="delAcctBtn" type="button" style="color:var(--bad)">حذف الحساب</button>
+            <a class="btn ghost small" href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>
+          </div>
         </section>
         <section class="mp-sec" id="mpTools">
           <h3>أدوات المكتبة</h3>
@@ -1011,10 +1015,11 @@ details.item summary { cursor: pointer; font-weight: 500; }
   <div id="toast" hidden role="status" aria-live="polite"></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<!-- self-hosted copies (from npm: pdfjs-dist 3.11.174, jszip 3.10.1, @supabase/supabase-js 2.117.3) so no CDN can change the code that runs here -->
+<script src="/vendor/pdf.min.js"></script>
+<script src="/vendor/pdf.worker.min.js"></script>
+<script src="/vendor/jszip.min.js"></script>
+<script src="/vendor/supabase.js"></script>
 <script>
 'use strict';
 /* ================= helpers ================= */
@@ -1749,7 +1754,7 @@ async function autoCats(list, btn) {
 <books>
 ${lines}
 </books>
-أرجع: {"cats": {"رقم الكتاب": "القسم"}}`);
+أرجع: {"cats": {"رقم الكتاب": "القسم"}}`, { task: 'cats' });
     let n = 0;
     for (const b of list) { const c = j && j.cats && j.cats[b.id]; if (CATS.includes(c)) { S.cats[b.id] = c; n++; } }
     if (n) await saveCats();
@@ -2079,7 +2084,7 @@ ${GUARD.replace(/<book>/g, '<rijal>').replace(/<\/book>/g, '</rijal>').replace('
 لا تذكر شي غير موجود في النصوص، وإذا النصوص ما تكفي قل كذا. وإذا التراجم تبين إنها لأكثر من شخص بنفس الاسم، نبّه على هذا.
 <rijal>
 ${body}
-</rijal>`, { signal: ctl.signal, onText: ({ text }) => { out.textContent = text; } });
+</rijal>`, { task: 'rawi', signal: ctl.signal, onText: ({ text }) => { out.textContent = text; } });
     st.textContent = 'تأكد من الخلاصة بنص الترجمة تحت.';
   } catch (e) { if (e && e.code !== 'cancelled') { st.textContent = errText(e); if (!out.textContent) out.hidden = true; } }
   finally { btn.disabled = false; if (RAWI.ai === ctl) RAWI.ai = null; }
@@ -2780,7 +2785,7 @@ ${h.t}
 </book>`;
   try {
     const sample = await getSampler();
-    const res = await sample(prompt, { onText: ({ text }) => { box.textContent = text; } });
+    const res = await sample(prompt, { task: 'hadith_tashkeel', onText: ({ text }) => { box.textContent = text; } });
     const out = res.text.trim();
     // the model must not change the words: compare without diacritics
     const same = norm(out) === norm(h.t);
@@ -2954,7 +2959,7 @@ async function hadTopicTerms(q) {
 - "phrases": من ٨ إلى ١٨ عبارة (كلمتين إلى ٤ كلمات متتالية) ترد فعلاً في متون الروايات بهالمعنى، بألفاظ الروايات القديمة ومرادفاتها. ما تحط كلمة مفردة إلا إذا ما تدل إلا على هالمعنى. نهاية الكلمة بنجمة تعني أي ضمير بعدها، مثل: بر والدي*
 - "alone": true إذا المكتوب نفسه بدون تشكيل ما يدل إلا على هالمعنى، وfalse إذا يلتبس بمعنى ثاني.
 إذا المكتوب مو موضوع ممكن يكون فيه روايات، أرجع قائمة فاضية.
-أرجع: {"senses": [{"label": "", "titles": [], "phrases": [], "alone": true}]}`, { fast: true });
+أرجع: {"senses": [{"label": "", "titles": [], "phrases": [], "alone": true}]}`, { task: 'hadith_topic' });
       const list = a => (Array.isArray(a) ? a : []).filter(s => typeof s === 'string' && s.trim()).map(s => s.trim().slice(0, 60)).slice(0, 20);
       const got = (Array.isArray(j.senses) ? j.senses : []).slice(0, 3).map(m => ({ l: String(m.label || '').slice(0, 60), t: list(m.titles), p: list(m.phrases), alone: m.alone !== false }));
       const many = got.length > 1;
@@ -3789,7 +3794,7 @@ ${timing}
 <poem>
 ${raw}
 </poem>
-الشكل: {"type": "فصيح" أو "شعبي", "rhyme": "الروي ونوع القافية", "note": "ملاحظة قصيرة عن النطق إن لزم", "verses": [{"halves": [{"text": "", "arudi": "", "alts": []}]}]}`, { signal: poemCtl.signal });
+الشكل: {"type": "فصيح" أو "شعبي", "rhyme": "الروي ونوع القافية", "note": "ملاحظة قصيرة عن النطق إن لزم", "verses": [{"halves": [{"text": "", "arudi": "", "alts": []}]}]}`, { task: 'poetry', signal: poemCtl.signal });
     if (!j || !Array.isArray(j.verses) || !j.verses.length) throw { code: 'invalid_json' };
     status.textContent = 'يحسب الوزن…';
     await new Promise(r => setTimeout(r, 0));
@@ -4082,7 +4087,7 @@ ${imgs ? `الصفحات ${batch.join('، ')} مرفقة كصور بالترتي
 ${imgs ? '' : batch.map((n, i) => `[[صفحة ${n}]]\n${texts[i]}`).join('\n\n')}
 </book>`;
       let res;
-      try { res = await AI(prompt, { images: imgs || undefined }); }
+      try { res = await AI(prompt, { task: 'book_convert', images: imgs || undefined }); }
       catch (e) {
         if (e && e.text) res = { text: e.text };
         if (e && e.code === 'rate_limited') { convSet(id, { running: false, err: true, msg: `وصلت حد Claude لليوم بعد ${num(done())} من ${num(N)} صفحة. اضغط «حوّله» بكرة ويكمل من مكانه.` }); return; }
@@ -4819,8 +4824,7 @@ const ERR_RE = /\n?\[\[ERROR:([a-z_]+)\]\]\s*$/;
 async function callClaude(prompt, opts = {}) {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) throw { code: 'not_granted' };
-  const body = { prompt };
-  if (opts.fast) body.fast = true;
+  const body = { prompt, task: opts.task };
   if (opts.images && opts.images.length) body.images = await Promise.all(opts.images.slice(0, 4).map(async b => ({ media_type: b.type || 'image/jpeg', data: await blobB64(b) })));
   let r;
   try {
@@ -4921,7 +4925,7 @@ ${imgs ? '' : scope.text}
   $('#sumBtn').disabled = true; $('#sumStop').hidden = false;
   sumCtl = new AbortController();
   try {
-    const res = await sample(prompt, { signal: sumCtl.signal, onText: ({ text }) => { out.innerHTML = md(text); }, images: imgs || undefined });
+    const res = await sample(prompt, { task: 'summary', signal: sumCtl.signal, onText: ({ text }) => { out.innerHTML = md(text); }, images: imgs || undefined });
     out.innerHTML = md(res.text);
     lastSummary = { id: uid(), label: scope.label, len, text: res.text, at: Date.now() };
     status.textContent = `ملخص ${scope.label}${res.truncated ? ' (انقطع قبل النهاية)' : ''}`;
@@ -4985,7 +4989,7 @@ ${imgs ? '' : scope.text}
   $('#tshBtn').disabled = true; $('#tshStop').hidden = false;
   tshCtl = new AbortController();
   try {
-    const res = await sample(prompt, { signal: tshCtl.signal, onText: ({ text }) => showTsh(text), images: imgs || undefined });
+    const res = await sample(prompt, { task: 'tashkeel', signal: tshCtl.signal, onText: ({ text }) => showTsh(text), images: imgs || undefined });
     lastTsh = res.text.trim(); showTsh(lastTsh);
     status.textContent = `خلص التشكيل (${scope.label}). حدد أي جزء وانسخه، أو انسخ الكل.`;
     $('#tshActs').hidden = false;
@@ -5037,7 +5041,7 @@ ${imgs ? '' : scope.text}
   status.textContent = `يجهز ${num(count)} أسئلة من ${scope.label}${scope.truncated ? ' (أخذت أول جزء من النص)' : ''}…`;
   $('#quizBtn').disabled = true;
   try {
-    const data = await sample.json(prompt, { images: imgs || undefined, cache: false });
+    const data = await sample.json(prompt, { task: 'quiz', images: imgs || undefined, cache: false });
     const qs = (data && Array.isArray(data.questions) ? data.questions : []).filter(q => validQ(q, types));
     if (!qs.length) throw { code: 'invalid_json' };
     status.textContent = '';
@@ -5149,7 +5153,7 @@ async function runSearch(e) {
         const kind = mode === 'name' ? 'هذا اسم شخص أو راوٍ. أعطني صيغاً أخرى يُذكر بها في الكتب: الكنية، اللقب، النسبة، الاسم المختصر، واختلافات الكتابة (ابن/بن).' : 'أعطني مرادفات وكلمات قريبة بالمعنى، وصيغاً صرفية أخرى للكلمة (مفرد، جمع، فعل، مصدر).';
         const r = await sample.json(`${kind}
 الكلمة: «${q}». الكتاب: «${c.b.title}».
-أرجع JSON فقط: {"terms":["...","..."]} بحد أقصى ٨ عبارات قصيرة، بنفس لغة الكلمة، بدون تكرار الكلمة الأصلية.`, { modelTier: 'quick' });
+أرجع JSON فقط: {"terms":["...","..."]} بحد أقصى ٨ عبارات قصيرة، بنفس لغة الكلمة، بدون تكرار الكلمة الأصلية.`, { task: 'search_expand' });
         for (const t of (r && Array.isArray(r.terms) ? r.terms : []).slice(0, 8)) if (typeof t === 'string' && t.trim() && !terms.includes(t.trim())) terms.push(t.trim());
       } catch (err) { status.className = 'status err'; status.textContent = errText(err) + ' بدور بالكلمة نفسها بس.'; await sleep(900); }
     }
@@ -5506,6 +5510,25 @@ $('#sentResend').addEventListener('click', async e => {
 $('#showPass').addEventListener('change', e => { const t = e.target.checked ? 'text' : 'password'; $('#authPass').type = t; $('#authPass2').type = t; });
 if (/^#signup$/.test(location.hash)) authMode('up');
 $('#signOutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+// حذف الحساب: يحذف الحساب وملاحظاته وسجل استخدامه من السيرفر (midad_delete_me)، وبعدين ينظف الجهاز
+function askDeleteAccount() {
+  const box = $('#delAcct');
+  box.textContent = '';
+  box.append(el('span', { class: 'meta', text: 'يحذف حسابك وكل ملاحظاتك ومواضع قراءتك نهائياً، وما يرجع. متأكد؟' }),
+    el('button', { class: 'btn small', type: 'button', style: 'color:var(--bad)', onclick: deleteAccount }, 'نعم، احذف حسابي'),
+    el('button', { class: 'btn ghost small', type: 'button', onclick: () => location.reload() }, 'لا'));
+}
+async function deleteAccount(e) {
+  e.currentTarget.disabled = true;
+  const { error } = await sb.rpc('midad_delete_me');
+  if (error) { e.currentTarget.disabled = false; toast('ما قدرت أحذف الحساب الحين. جرّب مرة ثانية.'); return; }
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  try { Object.keys(localStorage).filter(k => k.startsWith('meshkah')).forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ }
+  try { indexedDB.deleteDatabase('midad'); } catch { /* ignore */ }
+  alert('انحذف حسابك.');
+  location.reload();
+}
+$('#delAcctBtn').addEventListener('click', askDeleteAccount);
 let started = false;
 async function startApp(user) {
   if (started) return; started = true;
