@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const start = html.indexOf('const SYNC_LISTS');
 const end = html.indexOf('function forget(');
+const hasNewer = new Function(html.slice(start, end) + '\nreturn hasNewer;')();
 const mergeState = new Function(html.slice(start, end) + '\nreturn mergeState;')();
 
 const hl = (id, at, extra = {}) => ({ id, at, u: 0, text: id, ...extra });
@@ -45,5 +46,11 @@ t('merging is the same in either order', () => {
   const b = { highlights: [hl('b', 2), hl('c', 3, { mt: 4, note: 'B' }), hl('z', 0)], lastRead: 6, pos: { u: 2 }, updatedAt: 9 };
   const x = mergeState(a, b), y = mergeState(b, a);
   assert.deepEqual(x.highlights, y.highlights); assert.deepEqual(x.pos, y.pos); assert.deepEqual(x.gone, y.gone);
+});
+t('a change saved only on this device is noticed even in the same millisecond', () => {
+  const cloud = { bookmarks: [{ id: 'a', at: 1 }], updatedAt: 5 };
+  assert.equal(hasNewer({ bookmarks: [{ id: 'a', at: 1 }, { id: 'b', at: 5 }], updatedAt: 5 }, cloud), true);
+  assert.equal(hasNewer({ bookmarks: [], gone: { a: 5 }, updatedAt: 5 }, cloud), true);
+  assert.equal(hasNewer({ bookmarks: [{ id: 'a', at: 1 }], updatedAt: 5 }, cloud), false);
 });
 console.log(`\n${pass} passed`);
