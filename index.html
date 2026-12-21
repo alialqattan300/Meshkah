@@ -1280,7 +1280,7 @@ const Meta = {
       this.cloudAt.set(r.book_id, r.updated_at);
       const l = byId.get(m.id);
       // a change made on this device while offline is newer than the account's copy: send it up after start
-      if (l && (l.updatedAt || 0) > (m.updatedAt || 0)) this.pending.add(m.id);
+      if (l && ((l.updatedAt || 0) > (m.updatedAt || 0) || hasNewer(l, m))) this.pending.add(m.id);
       byId.set(m.id, l ? mergeState(m, l) : m);
     }
     if (!error) for (const l of local) if (!this.cloudAt.has(l.id)) this.pending.add(l.id);
@@ -1350,6 +1350,13 @@ function mergeState(a, b) {
   out.gone = Object.fromEntries(Object.entries(gone).sort((x, y) => y[1] - x[1]).slice(0, 400));
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;
+}
+// true when «a» has a note or a removal that «b» doesn't know about yet
+function hasNewer(a, b) {
+  const known = new Set(SYNC_LISTS.flatMap(k => (b[k] || []).map(itemKey)));
+  const bGone = b.gone || {};
+  if (SYNC_LISTS.some(k => (a[k] || []).some(x => x && !known.has(itemKey(x)) && !bGone[x.id]))) return true;
+  return Object.keys(a.gone || {}).some(id => !bGone[id] && known.has(id));
 }
 function forget(b, id) { (b.gone || (b.gone = {}))[id] = Date.now(); }
 // Takes in a merged state from the account. Lists are merged, not replaced, so a note added
