@@ -1258,6 +1258,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 const BUCKET = 'midad-books';
 const Meta = {
   mode: 'cloud', uid: null, canAdd: false, lib: true,
+  cloudAt: new Map(), // book id -> updated_at of the account's copy, as last seen here
   async init(user) {
     this.uid = user.id;
     const { data } = await sb.from('midad_admins').select('user_id').eq('user_id', user.id).maybeSingle();
@@ -1266,20 +1267,35 @@ const Meta = {
   async list() {
     const local = ((await IDB.all('meta')) || []).filter(m => m && m.id && m.owner === this.uid);
     const byId = new Map(local.map(m => [m.id, m]));
-    const { data, error } = await sb.from('midad_user_books').select('book_id,state');
+    const { data, error } = await sb.from('midad_user_books').select('book_id,state,updated_at');
     if (error) this.cloudFailed = true;
+    this.pending = new Set();
     for (const r of data || []) {
       const m = r.state; if (!m || typeof m !== 'object') continue;
       m.id = r.book_id;
+      this.cloudAt.set(r.book_id, r.updated_at);
       const l = byId.get(m.id);
-      if (!l || (m.updatedAt || 0) >= (l.updatedAt || 0)) byId.set(m.id, m);
+      // a change made on this device while offline is newer than the account's copy: send it up after start
+      if (l && (l.updatedAt || 0) > (m.updatedAt || 0)) this.pending.add(m.id);
+      byId.set(m.id, l ? mergeState(m, l) : m);
     }
+    if (!error) for (const l of local) if (!this.cloudAt.has(l.id)) this.pending.add(l.id);
     return [...byId.values()];
   },
+  // Saves on this device first, then merges with the account's copy (another device may have added notes)
+  // and writes the merge back. Returns the merged state, so the caller can show what came from elsewhere.
   async save(id, data) {
     await IDB.put('meta', this.uid + ':' + id, Object.assign({ owner: this.uid }, data)).catch(() => {});
-    const { error } = await sb.from('midad_user_books').upsert({ user_id: this.uid, book_id: id, state: data, updated_at: new Date().toISOString() });
+    const { data: row, error: readError } = await sb.from('midad_user_books').select('state').eq('book_id', id).maybeSingle();
+    if (readError) throw readError;
+    const merged = row && row.state && typeof row.state === 'object' ? mergeState(row.state, data) : data;
+    merged.updatedAt = Math.max(Date.now(), merged.updatedAt || 0);
+    const now = new Date().toISOString();
+    const { error } = await sb.from('midad_user_books').upsert({ user_id: this.uid, book_id: id, state: merged, updated_at: now });
     if (error) throw error;
+    this.cloudAt.set(id, now);
+    await IDB.put('meta', this.uid + ':' + id, Object.assign({ owner: this.uid }, merged)).catch(() => {});
+    return merged;
   },
   async remove(id) {
     await IDB.del('meta', this.uid + ':' + id);
@@ -1290,10 +1306,10 @@ const Meta = {
 const S = { books: new Map(), cur: null, zoom: 1, fs: 1, lastSel: null, selRange: null, tab: 'search' };
 const SAMPLE_ID = 'sample';
 function blankMeta(o) {
-  return Object.assign({ pos: { u: 0, f: 0 }, progress: 0, bookmarks: [], highlights: [], summaries: [], quizzes: [], addedAt: Date.now() }, o);
+  return Object.assign({ pos: { u: 0, f: 0 }, progress: 0, bookmarks: [], highlights: [], summaries: [], quizzes: [], gone: {}, addedAt: Date.now() }, o);
 }
 function serialize(b) {
-  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes'];
+  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes', 'gone'];
   const o = {}; for (const k of keys) if (b[k] !== undefined) o[k] = b[k];
   o.updatedAt = Date.now();
   let out = JSON.parse(JSON.stringify(o));
@@ -1301,15 +1317,117 @@ function serialize(b) {
   while (JSON.stringify(out).length > 230000 && out.quizzes.length) out.quizzes.shift();
   return out;
 }
+/* ---- the same notes on every device ----
+   Every bookmark, highlight, summary and quiz has an id. Two copies of a book's state are merged item by item,
+   so notes added on two devices both stay. A removed item leaves its id in «gone», so it doesn't come back
+   from a device that still has it. The reading place comes from whichever device read last. */
+const SYNC_LISTS = ['bookmarks', 'highlights', 'summaries', 'quizzes'];
+const itemTime = x => Math.max(x.mt || 0, x.at || 0);
+const itemKey = x => x.id || JSON.stringify(x);
+function mergeState(a, b) {
+  if (!a || typeof a !== 'object') return b;
+  if (!b || typeof b !== 'object') return a;
+  const out = Object.assign({}, (b.updatedAt || 0) >= (a.updatedAt || 0) ? b : a);
+  const gone = {};
+  for (const g of [a.gone, b.gone]) for (const [k, t] of Object.entries(g || {})) gone[k] = Math.max(gone[k] || 0, +t || 0);
+  for (const k of SYNC_LISTS) {
+    const m = new Map();
+    for (const x of [...(a[k] || []), ...(b[k] || [])]) {
+      if (!x || typeof x !== 'object' || gone[x.id]) continue;
+      const y = m.get(itemKey(x));
+      if (!y || itemTime(x) > itemTime(y)) m.set(itemKey(x), x);
+    }
+    out[k] = [...m.values()].sort((x, y) => (x.at || 0) - (y.at || 0));
+  }
+  const r = (b.lastRead || 0) >= (a.lastRead || 0) ? b : a;
+  if (r.pos) out.pos = r.pos;
+  if (r.progress !== undefined) out.progress = r.progress;
+  if (r.lastRead) out.lastRead = r.lastRead;
+  out.gone = Object.fromEntries(Object.entries(gone).sort((x, y) => y[1] - x[1]).slice(0, 400));
+  out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+  return out;
+}
+function forget(b, id) { (b.gone || (b.gone = {}))[id] = Date.now(); }
+// Takes in a merged state from the account. Lists are merged, not replaced, so a note added
+// on this device while the save was on its way stays. The open book keeps its place on the screen.
+function adopt(b, st) {
+  const isOpen = S.cur && S.cur.b === b;
+  const m = mergeState(serialize(b), st);
+  for (const k of SYNC_LISTS) b[k] = m[k];
+  b.gone = m.gone;
+  if (!isOpen && (m.lastRead || 0) > (b.lastRead || 0)) { b.pos = m.pos; b.progress = m.progress; b.lastRead = m.lastRead; }
+}
 let saveChain = Promise.resolve();
 const saveTimers = new Map();
 function persist(b, now = false) {
   clearTimeout(saveTimers.get(b.id));
   const run = () => {
     const data = serialize(b);
-    saveChain = saveChain.then(() => Meta.save(b.id, data)).catch(() => toast('ما قدرت أحفظ آخر تغيير. تأكد من الاتصال.'));
+    saveChain = saveChain.then(() => Meta.save(b.id, data)).then(m => { if (m && m !== data) adoptSaved(b, data, m); })
+      .catch(() => { (Meta.pending || (Meta.pending = new Set())).add(b.id); toast(navigator.onLine === false ? 'انحفظ على جهازك، ويوصل لحسابك أول ما يرجع النت.' : 'ما قدرت أحفظ آخر تغيير. تأكد من الاتصال.'); });
   };
   if (now) run(); else saveTimers.set(b.id, setTimeout(run, 800));
+}
+
+// a save that came back with notes from another device shows them right away
+function adoptSaved(b, sent, merged) {
+  const ids = st => SYNC_LISTS.map(k => (st[k] || []).map(itemKey).join(',')).join('|');
+  if (ids(sent) === ids(merged)) return;
+  adopt(b, merged); S.userState && S.userState.set(b.id, merged);
+  syncRedraw(b);
+}
+function syncRedraw(b) {
+  if (S.cur && S.cur.b === b) {
+    try { S.cur.R.drawHighlights(); } catch { /* reader still laying out */ }
+    // don't rebuild the notes list under someone typing a note
+    const a = document.activeElement;
+    if (!(a && a.closest && a.closest('#hlList'))) refreshNotes();
+  } else if (!$('#libView').hidden) renderLibrary();
+}
+// Pulls what changed in the account from another device: when the app comes back to the screen,
+// when the connection comes back, and every two minutes while it's open.
+let pulling = false;
+async function pullSync() {
+  if (pulling || Meta.mode !== 'cloud' || !Meta.uid || document.visibilityState === 'hidden') return;
+  pulling = true;
+  try {
+    await pushPending();
+    const { data, error } = await sb.from('midad_user_books').select('book_id,updated_at');
+    if (error || !data) return;
+    const changed = data.filter(r => Meta.cloudAt.get(r.book_id) !== r.updated_at).map(r => r.book_id);
+    for (let i = 0; i < changed.length; i += 50) {
+      const { data: rows, error: e2 } = await sb.from('midad_user_books').select('book_id,state,updated_at').in('book_id', changed.slice(i, i + 50));
+      if (e2) return;
+      for (const r of rows || []) {
+        if (!r.state || typeof r.state !== 'object') continue;
+        Meta.cloudAt.set(r.book_id, r.updated_at);
+        const st = Object.assign(r.state, { id: r.book_id });
+        const b = S.books.get(r.book_id);
+        const u = S.userState.get(r.book_id);
+        S.userState.set(r.book_id, u ? mergeState(u, st) : st);
+        if (b) { adopt(b, st); syncRedraw(b); }
+        IDB.put('meta', Meta.uid + ':' + r.book_id, Object.assign({ owner: Meta.uid }, S.userState.get(r.book_id))).catch(() => {});
+      }
+    }
+  } finally { pulling = false; }
+}
+// changes saved only on this device (made offline) go up to the account
+async function pushPending() {
+  const ids = [...(Meta.pending || [])]; if (!ids.length || navigator.onLine === false) return;
+  for (const id of ids) {
+    const st = await IDB.get('meta', Meta.uid + ':' + id); if (!st) { Meta.pending.delete(id); continue; }
+    const { owner, ...data } = st;
+    try {
+      const m = await Meta.save(id, data); Meta.pending.delete(id);
+      const b = S.books.get(id); if (b) { adopt(b, m); syncRedraw(b); }
+    } catch { return; }
+  }
+}
+function watchSync() {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullSync(); });
+  window.addEventListener('online', pullSync);
+  setInterval(pullSync, 120000);
+  pushPending();
 }
 
 /* ================= sample book ================= */
@@ -5536,13 +5654,13 @@ function refreshNotes(focusId) {
       m.note && el('p', { class: 'explain', text: m.note }),
       el('div', { class: 'acts' },
         el('button', { class: 'btn small primary', onclick: () => { R.scrollTo(m.u, m.f); if (window.innerWidth <= 760) closeDrawer(); } }, 'روح لها'),
-        el('button', { class: 'btn small ghost', onclick: () => { b.bookmarks = b.bookmarks.filter(x => x.id !== m.id); persist(b); refreshNotes(); } }, 'احذف'))));
+        el('button', { class: 'btn small ghost', onclick: () => { b.bookmarks = b.bookmarks.filter(x => x.id !== m.id); forget(b, m.id); persist(b); refreshNotes(); } }, 'احذف'))));
   }
   if (!b.highlights.length) hlL.append(el('li', { class: 'empty', text: 'ما ظلّلت شي للحين.' }));
   for (const h of [...b.highlights].sort((x, y) => x.u - y.u || (x.start || 0) - (y.start || 0) || (x.rects?.[0]?.y || 0) - (y.rects?.[0]?.y || 0))) {
     const ta = el('textarea', { id: 'note-' + h.id, placeholder: 'اكتب ملاحظتك…', 'aria-label': 'ملاحظة التظليل' }); ta.value = h.note || '';
-    ta.addEventListener('input', debounce(() => { h.note = ta.value.slice(0, 2000); persist(b); }, 600));
-    const colors = el('div', { class: 'chips sw' }, [1, 2, 3, 4].map(k => el('button', { type: 'button', class: 'c' + k, style: 'width:24px;height:24px;padding:0', 'aria-label': 'لون ' + k, 'aria-pressed': String(h.color === k), onclick: () => { h.color = k; R.drawHighlights(h.u); persist(b); refreshNotes(h.id); } })));
+    ta.addEventListener('input', debounce(() => { h.note = ta.value.slice(0, 2000); h.mt = Date.now(); persist(b); }, 600));
+    const colors = el('div', { class: 'chips sw' }, [1, 2, 3, 4].map(k => el('button', { type: 'button', class: 'c' + k, style: 'width:24px;height:24px;padding:0', 'aria-label': 'لون ' + k, 'aria-pressed': String(h.color === k), onclick: () => { h.color = k; h.mt = Date.now(); R.drawHighlights(h.u); persist(b); refreshNotes(h.id); } })));
     const li = el('li', { class: 'item' + (h.id === focusId ? ' focus' : ''), id: 'hl-' + h.id },
       el('span', { class: 'meta', text: R.label(h.u) }),
       el('p', { class: 'q b' + h.color, text: h.text.length > 400 ? h.text.slice(0, 400) + '…' : h.text }),
@@ -5551,7 +5669,7 @@ function refreshNotes(focusId) {
         el('div', { class: 'row' },
           el('button', { class: 'btn small primary', onclick: () => { R.goHighlight(h); if (window.innerWidth <= 760) closeDrawer(); } }, 'روح له'),
           el('button', { class: 'btn small ghost', onclick: () => copyText(h.text) }, 'انسخ'),
-          el('button', { class: 'btn small ghost', onclick: () => { b.highlights = b.highlights.filter(x => x.id !== h.id); R.drawHighlights(h.u); persist(b); refreshNotes(); } }, 'احذف'))));
+          el('button', { class: 'btn small ghost', onclick: () => { b.highlights = b.highlights.filter(x => x.id !== h.id); forget(b, h.id); R.drawHighlights(h.u); persist(b); refreshNotes(); } }, 'احذف'))));
     hlL.append(li);
   }
   if (!b.summaries.length) sL.append(el('li', { class: 'empty', text: 'لخّص أي جزء واضغط «احفظ في ملاحظاتي».' }));
@@ -5561,7 +5679,7 @@ function refreshNotes(focusId) {
       el('div', { class: 'md', html: md(s.text) }),
       el('div', { class: 'acts' },
         el('button', { class: 'btn small ghost', onclick: () => copyText(s.text) }, 'انسخ'),
-        el('button', { class: 'btn small ghost', onclick: () => { b.summaries = b.summaries.filter(x => x.id !== s.id); persist(b); refreshNotes(); } }, 'احذف')))));
+        el('button', { class: 'btn small ghost', onclick: () => { b.summaries = b.summaries.filter(x => x.id !== s.id); forget(b, s.id); persist(b); refreshNotes(); } }, 'احذف')))));
   }
   if (!b.quizzes.length) qL.append(el('li', { class: 'empty', text: 'نتائجك بتطلع هني بعد ما تخلص أول اختبار.' }));
   for (const q of [...b.quizzes].reverse().slice(0, 20)) {
@@ -5905,6 +6023,7 @@ async function startApp(user) {
   }
   applyUI(); showSync();
   watchLibrary();
+  watchSync();
   maybeShowGuide(user);
 }
 async function boot() {
@@ -5916,7 +6035,7 @@ async function boot() {
 function showSync() {
   const sync = $('#sync');
   sync.dataset.mode = Meta.mode;
-  sync.textContent = Meta.cloudFailed ? 'ما قدرت أتصل بحسابك الحين' : 'ملاحظاتك محفوظة في حسابك';
+  sync.textContent = Meta.cloudFailed ? 'ما قدرت أتصل بحسابك الحين' : 'ملاحظاتك ومكانك محفوظة في حسابك، وتطلع لك على كل أجهزتك';
 }
 boot();
 </script>

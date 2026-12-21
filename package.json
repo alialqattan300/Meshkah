@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test:poetry": "node tests/poetry/run.mjs",
-    "test:verse": "node tests/verse/run.mjs"
+    "test:verse": "node tests/verse/run.mjs",
+    "test:sync": "node tests/sync/run.mjs"
   }
 }
