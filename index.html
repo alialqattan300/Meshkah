@@ -536,6 +536,8 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .gd-sub { color: var(--muted); margin: 0 0 14px; line-height: 1.8; }
 .gd-vid { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; border: 1px solid var(--line); box-shadow: var(--page-shadow); }
 .gd-vid video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.gd-unmute { position: absolute; inset-inline-start: 12px; top: 12px; z-index: 2; border: 0; border-radius: 99px; padding: 8px 14px; background: rgb(0 0 0 / .7); color: #fff; font-weight: 600; font-size: 14px; }
+.auth .guide-link { align-self: center; border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; padding: 2px 4px; }
 .gd-soon { display: grid; place-items: center; gap: 6px; aspect-ratio: 16 / 9; border-radius: 14px; border: 1px dashed var(--line); background: var(--accent-soft); color: var(--accent); text-align: center; padding: 16px; font-weight: 600; }
 .gd-soon span { color: var(--muted); font-weight: 400; font-size: 14px; }
 .gd-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
@@ -570,6 +572,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
     <div class="auth">
       <h1>مشكاة</h1>
       <p class="hint">مكتبة قراءة مشتركة. سجّل دخول عشان تنحفظ ملاحظاتك ومكانك في كل كتاب.</p>
+      <button class="guide-link" id="authGuide" type="button">▶ شوف فيديو طريقة الاستخدام</button>
       <div class="auth-tabs" role="tablist" aria-label="الدخول أو حساب جديد">
         <button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="authForm">عندي حساب</button>
         <button type="button" role="tab" id="tabUp" aria-selected="false" aria-controls="authForm">حساب جديد</button>
@@ -1000,6 +1003,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
     <h2 class="gd-h" id="guideH">هلا فيك في مشكاة</h2>
     <p class="gd-sub">هذي طريقة استخدام مشكاة باختصار. تقدر ترجع لها أي وقت من زر القائمة (☰) فوق في المكتبة، وبعدين «طريقة الاستخدام».</p>
     <div class="gd-vid" id="guideVidBox">
+      <button class="gd-unmute" id="guideUnmute" type="button" hidden>🔊 شغّل الصوت</button>
       <video id="guideVid" controls playsinline preload="metadata" poster="/media/meshkah-guide.jpg">
         <source src="/media/meshkah-guide.mp4" type="video/mp4">
       </video>
@@ -5504,7 +5508,10 @@ const drop = $('#drop');
 document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); if (!$('#libView').hidden && canAdd()) addFiles([...e.dataTransfer.files]); } });
 
 /* ================= usage guide ================= */
-// يطلع مرة وحدة للحساب الجديد بعد التسجيل، ويرجع له من زر «طريقة الاستخدام»
+// يطلع ويشتغل الفيديو أول ما يفتح الشخص مشكاة أول مرة على جهازه (وللحساب الجديد بعد التسجيل)،
+// ويرجع له من زر «طريقة الاستخدام» في القائمة أو في شاشة الدخول
+const GUIDE_DEVICE = 'meshkah.guide.device';
+const deviceSeen = () => { try { return !!localStorage.getItem(GUIDE_DEVICE); } catch { return false; } };
 const GUIDE_SINCE = Date.parse('2026-12-16T00:00:00Z'); // الحسابات القديمة ما يطلع لها تلقائياً
 const guideKey = u => 'meshkah.guide.' + (u && u.id || 'anon');
 let guideUser = null;
@@ -5512,15 +5519,28 @@ function guideSeen(u) {
   try { if (localStorage.getItem(guideKey(u))) return true; } catch {}
   return !!(u && u.user_metadata && u.user_metadata.meshkah_guide_seen);
 }
-function openGuide() {
+function playGuide() {
+  const vid = $('#guideVid'), um = $('#guideUnmute');
+  if ($('#guideVidBox').hidden) return;
+  vid.muted = false;
+  // المتصفح أحياناً يمنع التشغيل بالصوت بدون لمسة، فيشتغل بدون صوت ويطلع زر «شغّل الصوت»
+  Promise.resolve(vid.play()).then(() => { um.hidden = true; }).catch(() => {
+    vid.muted = true;
+    Promise.resolve(vid.play()).then(() => { um.hidden = false; }).catch(() => { um.hidden = true; });
+  });
+}
+function openGuide(autoplay) {
   const v = $('#guideView');
   v.hidden = false; v.scrollTop = 0; document.body.style.overflow = 'hidden';
   $('#guideDone').focus({ preventScroll: true });
+  if (autoplay !== false) playGuide();
 }
 function closeGuide() {
   const v = $('#guideView'); if (v.hidden) return;
   v.hidden = true; document.body.style.overflow = '';
   const vid = $('#guideVid'); try { vid.pause(); } catch {}
+  $('#guideUnmute').hidden = true;
+  try { localStorage.setItem(GUIDE_DEVICE, '1'); } catch {}
   if (guideUser && !guideSeen(guideUser)) {
     try { localStorage.setItem(guideKey(guideUser), '1'); } catch {}
     sb.auth.updateUser({ data: { meshkah_guide_seen: true } }).catch(() => {});
@@ -5529,7 +5549,13 @@ function closeGuide() {
 function maybeShowGuide(user) {
   guideUser = user;
   const born = Date.parse(user && user.created_at || '');
-  if (guideSeen(user) || !(born >= GUIDE_SINCE)) return;
+  if (!$('#guideView').hidden || deviceSeen() || guideSeen(user) || !(born >= GUIDE_SINCE)) return;
+  openGuide();
+}
+// أول زيارة على هالجهاز: يفتح الفيديو على طول، قبل الدخول أو بعده
+function guideFirstVisit(user) {
+  if (deviceSeen() || (user && guideSeen(user)) || !$('#guideView').hidden) return;
+  if (user) guideUser = user;
   openGuide();
 }
 (() => {
@@ -5538,7 +5564,10 @@ function maybeShowGuide(user) {
   if (src) src.addEventListener('error', noVideo); else noVideo();
   vid.addEventListener('error', noVideo);
 })();
-$('#guideBtn').addEventListener('click', openGuide);
+$('#guideBtn').addEventListener('click', () => openGuide());
+$('#authGuide').addEventListener('click', () => openGuide());
+$('#guideUnmute').addEventListener('click', () => { const vid = $('#guideVid'); vid.muted = false; vid.play().catch(() => {}); $('#guideUnmute').hidden = true; });
+$('#guideVid').addEventListener('volumechange', e => { if (!e.target.muted) $('#guideUnmute').hidden = true; });
 
 /* ================= القائمة: الحساب وأدوات المكتبة والإعدادات ================= */
 function menuOpen(on) {
@@ -5709,8 +5738,9 @@ async function startApp(user) {
 }
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { showView('auth'); return; }
+  if (!session) { showView('auth'); guideFirstVisit(null); return; }
   startApp(session.user);
+  guideFirstVisit(session.user);
 }
 function showSync() {
   const sync = $('#sync');
