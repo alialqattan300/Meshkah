@@ -154,6 +154,8 @@ button { cursor: pointer; }
 .hrow-h .btn { margin-inline-start: auto; color: var(--accent); }
 .hstrip { display: flex; gap: 12px; overflow-x: auto; list-style: none; margin: 0; padding: 2px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; }
 .hstrip > li { flex: none; width: 104px; scroll-snap-align: start; }
+.offline .hb.away { opacity: .4; }
+.off-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2, rgba(0,0,0,.05)); font-size: .92em; }
 .hb { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; border-radius: 7px; }
 .hb .cover { width: 100%; }
 .hb:hover .cover { transform: translateY(-2px); }
@@ -703,6 +705,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <span class="hint" id="dropHint"></span>
       </div>
 
+      <p class="off-note" id="offNote" role="status" hidden></p>
       <p class="hint" id="libNote"></p>
       <div class="libsearch" id="libSearchBox">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
@@ -1248,6 +1251,7 @@ const IDB = (() => {
     put: (s, k, v) => op(s, 'readwrite', st => st.put(v, k)),
     del: (s, k) => op(s, 'readwrite', st => st.delete(k)).catch(() => {}),
     all: s => op(s, 'readonly', st => st.getAll()).catch(() => []),
+    keys: s => op(s, 'readonly', st => st.getAllKeys()).catch(() => []),
   };
 })();
 const memFiles = new Map();
@@ -1556,7 +1560,8 @@ function homeCover(b) {
   const tw = twinOf(b);
   const cur = tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b;
   const pct = Math.round((cur.progress || 0) * 100);
-  return el('li', {}, el('button', { type: 'button', class: 'hb', 'aria-label': b.title, title: b.title, onclick: () => openBook(cur.id) },
+  const away = S.offline && !onDevice(cur);
+  return el('li', {}, el('button', { type: 'button', class: 'hb' + (away ? ' away' : ''), 'aria-label': b.title + (away ? '، يحتاج نت' : ''), title: b.title, onclick: () => openBook(cur.id) },
     bookCover(b, tw),
     cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null));
 }
@@ -1578,6 +1583,10 @@ function renderHome(all) {
   box.append(el('div', { class: 'home-tools' },
     el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('شعر') }, 'ميزان الشعر'),
     el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('رجال') }, 'راوي')));
+  if (S.offline) {
+    const here = all.filter(b => onDevice(b) || (twinOf(b) && onDevice(twinOf(b)))).sort((a, b) => lastReadOf(b) - lastReadOf(a));
+    box.append(here.length ? homeRow('على جهازك', here) : el('p', { class: 'hint', text: 'ما فيه كتب على هالجهاز للحين. أي كتاب تفتحه وفيه نت ينحفظ هني وتقدر تقراه بدون نت.' }));
+  }
   const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
   if (recent.length) box.append(homeRow('كمّل القراءة', recent));
   for (const c of CATS) {
@@ -1862,8 +1871,12 @@ function catOf(b) {
 }
 async function loadCats() {
   const { data, error } = await sb.storage.from(BUCKET).download(CAT_PATH).catch(e => ({ error: e }));
-  if (error || !data) return;
-  try { const j = JSON.parse(await data.text()); if (j && typeof j.books === 'object') S.cats = j.books; } catch { /* keep what we have */ }
+  if (error || !data) {
+    // without a connection the sections come from the copy kept on this device
+    if (!S.cats || !Object.keys(S.cats).length) { const c = await IDB.get('text', 'lib:cats'); if (c && typeof c === 'object') S.cats = c; }
+    return;
+  }
+  try { const j = JSON.parse(await data.text()); if (j && typeof j.books === 'object') { S.cats = j.books; IDB.put('text', 'lib:cats', j.books).catch(() => {}); } } catch { /* keep what we have */ }
 }
 async function saveCats() {
   const books = {};
@@ -4241,12 +4254,32 @@ async function allBookRows() {
   }
 }
 async function loadLibrary() {
-  const [{ data, error }] = await Promise.all([allBookRows(), loadCats().catch(() => {})]);
+  let [{ data, error }] = await Promise.all([allBookRows(), loadCats().catch(() => {})]);
   libLoaded = true;
-  if (error) { $('#libNote').textContent = 'ما قدرت أحمّل المكتبة. تأكد من الاتصال وحدّث الصفحة.'; renderLibrary(); return; }
+  S.local = new Set(await IDB.keys('files'));
+  if (error) {
+    // no connection: the last list kept on this device; the books already opened here still open
+    const kept = await IDB.get('text', 'lib:rows');
+    if (!kept || !kept.length) { $('#libNote').textContent = 'ما قدرت أحمّل المكتبة. تأكد من الاتصال وحدّث الصفحة.'; renderLibrary(); return; }
+    data = kept; setOffline(navigator.onLine === false || /fetch|network|load failed/i.test(String(error.message || error)));
+  } else {
+    setOffline(false);
+    IDB.put('text', 'lib:rows', data).catch(() => {});
+  }
   S.lib = new Map(data.map(r => [r.id, { id: r.id, title: r.title, format: r.format, assetId: r.storage_path, packed: r.packed || undefined, size: r.size, addedAt: Date.parse(r.added_at) }]));
   applyLibrary();
 }
+// Offline: a note on the home page, the books on this device first, and the rest dimmed
+function setOffline(v) {
+  const was = !!S.offline; S.offline = v;
+  document.documentElement.classList.toggle('offline', v);
+  const n = $('#offNote');
+  if (n) { n.hidden = !v; n.textContent = 'ما فيه نت الحين. تقدر تقرا الكتب اللي فتحتها قبل على هالجهاز، وملاحظاتك تنحفظ عندك وتطلع لحسابك لما يرجع النت.'; }
+  if (was !== v) { showSync(); if (libLoaded && !$('#libView').hidden) renderLibrary(); }
+}
+const onDevice = b => !!(S.local && (S.local.has(b.id) || memFiles.has(b.id))) || b.format === 'sample';
+window.addEventListener('offline', () => { if (started) setOffline(true); });
+window.addEventListener('online', () => { if (started) loadLibrary(); });
 function watchLibrary() {
   loadLibrary();
   sb.channel('midad-books').on('postgres_changes', { event: '*', schema: 'public', table: 'midad_books' }, debounce(loadLibrary, 300)).subscribe();
@@ -4289,7 +4322,7 @@ async function loadBookFile(b) {
   // a re-uploaded book (file name ending in .rN.json) replaces the copy kept on this device
   const versioned = b.assetId && /\.r\d+\.json$/.test(b.assetId);
   let f = memFiles.get(b.id) || await IDB.get('files', b.id);
-  if (f && versioned && (await IDB.get('text', 'asset:' + b.id)) !== b.assetId) f = null;
+  if (f && versioned && !S.offline && (await IDB.get('text', 'asset:' + b.id)) !== b.assetId) f = null;
   if (f) return f;
   if (!b.assetId) return null;
   toast('يحمّل الكتاب…', 30000);
@@ -4297,6 +4330,7 @@ async function loadBookFile(b) {
   if (error) throw error;
   f = data;
   try { await IDB.put('files', b.id, f); if (versioned) await IDB.put('text', 'asset:' + b.id, b.assetId); } catch { memFiles.set(b.id, f); }
+  if (S.local) S.local.add(b.id);
   $('#toast').hidden = true;
   return f;
 }
@@ -4944,7 +4978,7 @@ async function openBook(id, at) {
   const b = S.books.get(id); if (!b) return;
   let file = null;
   if (b.format !== 'sample') {
-    try { file = await loadBookFile(b); } catch { toast('ما قدرت أحمّل الكتاب. تأكد من الاتصال وجرّب مرة ثانية.', 6000); return; }
+    try { file = await loadBookFile(b); } catch { toast(S.offline || navigator.onLine === false ? 'هالكتاب ما انفتح قبل على هالجهاز، فأول مرة يحتاج نت. الكتب اللي فتحتها قبل تنفتح بدون نت.' : 'ما قدرت أحمّل الكتاب. تأكد من الاتصال وجرّب مرة ثانية.', 6000); return; }
     if (!file) { b.missing = true; renderLibrary(); toast('ملف الكتاب مو على هالجهاز. اضغط «أضف كتاب» واختر نفس الملف، وبترجع كل ملاحظاتك.', 6000); return; }
   }
   closeReader();
@@ -6026,16 +6060,25 @@ async function startApp(user) {
   watchSync();
   maybeShowGuide(user);
 }
+function keptUser() {
+  try { const t = JSON.parse(localStorage.getItem('sb-' + new URL(SB_URL).hostname.split('.')[0] + '-auth-token') || 'null'); return t && t.user && t.user.id ? t.user : null; } catch { return null; }
+}
 async function boot() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) { showView('auth'); guideFirstVisit(null); return; }
+  const { data: { session }, error } = await sb.auth.getSession().catch(e => ({ data: { session: null }, error: e }));
+  if (!session) {
+    const u = keptUser();
+    if (u && (navigator.onLine === false || (error && /fetch|network|retry/i.test(String(error.name) + String(error.message))))) {
+      setOffline(true); startApp(u); return;
+    }
+    showView('auth'); guideFirstVisit(null); return;
+  }
   startApp(session.user);
   guideFirstVisit(session.user);
 }
 function showSync() {
   const sync = $('#sync');
   sync.dataset.mode = Meta.mode;
-  sync.textContent = Meta.cloudFailed ? 'ما قدرت أتصل بحسابك الحين' : 'ملاحظاتك ومكانك محفوظة في حسابك، وتطلع لك على كل أجهزتك';
+  sync.textContent = S.offline ? 'بدون نت الحين: ملاحظاتك تنحفظ على جهازك وتطلع لحسابك لما يرجع النت' : Meta.cloudFailed ? 'ما قدرت أتصل بحسابك الحين' : 'ملاحظاتك ومكانك محفوظة في حسابك، وتطلع لك على كل أجهزتك';
 }
 boot();
 </script>
