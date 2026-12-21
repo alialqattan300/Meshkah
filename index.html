@@ -2489,19 +2489,47 @@ function hadBookOf(b) {
 }
 async function hadFromSelection(text) {
   const bv = hadBookOf(S.cur && S.cur.b);
-  if (!bv) return;
-  let d;
-  try { await hadIndex(); d = await hadVol(bv[0], bv[1]); } catch (e) { toast('ما قدرت أحمّل أحاديث هالجزء. ' + errText(e), 6000); return; }
   const q = norm(text).split(' ').filter(w => w.length > 1);
   if (q.length < 3) { toast('حدد كلمات أكثر من الحديث (ثلاث كلمات على الأقل).'); return; }
-  for (const h of d.h) if (!h._n) h._n = ' ' + norm(h.t) + ' ';
-  const tries = [q, q.slice(0, 8), q.slice(-8), q.slice(0, 5)];
-  for (const t of tries) {
-    const s = ' ' + t.join(' ') + ' ';
-    const hit = d.h.find(h => h._n.includes(s));
-    if (hit) { await hadOpen(`${bv[0]}-${bv[1]}-${hit.i}`); return; }
+  // in one of the hadith books: look in the volume that is open
+  if (bv) {
+    let d;
+    try { await hadIndex(); d = await hadVol(bv[0], bv[1]); } catch (e) { toast('ما قدرت أحمّل أحاديث هالجزء. ' + errText(e), 6000); return; }
+    for (const h of d.h) if (!h._n) h._n = ' ' + norm(h.t) + ' ';
+    const tries = [q, q.slice(0, 8), q.slice(-8), q.slice(0, 5)];
+    for (const t of tries) {
+      const s = ' ' + t.join(' ') + ' ';
+      const hit = d.h.find(h => h._n.includes(s));
+      if (hit) { await hadOpen(`${bv[0]}-${bv[1]}-${hit.i}`); return; }
+    }
   }
-  toast('ما لقيت هالنص في أحاديث هالجزء. جرّب تحدد سطر من وسط الحديث.', 6000);
+  // any other book (or not found in this volume): look for the words in all the hadith books
+  const id = await hadFindAnywhere(text);
+  if (id) { await hadOpen(id); return; }
+  toast(bv ? 'ما لقيت هالنص في أحاديث هالجزء. جرّب تحدد سطر من وسط الحديث.' : 'ما لقيت هالنص في كتب الحديث (الكافي والفقيه والتهذيب والاستبصار والوسائل والمستدرك والبحار). جرّب تحدد سطر من وسط الحديث.', 7000);
+}
+// the id of the hadith whose text holds these words, from the search table. Runs of six words spread
+// over the selection are each looked up in the same order; a run that many hadiths share counts for little,
+// so the hadith that the rarer runs agree on wins.
+async function hadFindAnywhere(text) {
+  const w = norm(text).split(' ').filter(x => x && !/^[\d٠-٩۰-۹]+$/.test(x));
+  if (w.length < 3) return null;
+  const K = Math.min(6, w.length), last = w.length - K, n = Math.min(6, last + 1);
+  const runs = [...new Set(Array.from({ length: n }, (_, j) => { const at = n > 1 ? Math.round(j * last / (n - 1)) : 0; return w.slice(at, at + K).join(' '); }))];
+  toast('أدوّر الحديث في كتب الحديث…', 8000);
+  const score = new Map();
+  let failed = 0;
+  await Promise.all(runs.map(async q => {
+    try {
+      const { data, error } = await sb.rpc('midad_hadith_search', { q, books: null, mode: 'phrase', lim: 40, off: 0 });
+      if (error) throw error;
+      const total = data && data.length ? Number(data[0].total) || data.length : 0;
+      data.forEach((r, j) => { const s = score.get(r.id) || { s: 0, o: Infinity }; s.s += 1 / total; s.o = Math.min(s.o, j); score.set(r.id, s); });
+    } catch (e) { failed++; console.warn('hadith find', e); }
+  }));
+  if (!score.size) { if (failed === runs.length) toast('ما قدرت أدوّر في كتب الحديث. تأكد من النت وجرّب مرة ثانية.', 6000); return null; }
+  // the best score; among equals the first in the usual order of the books
+  return [...score].sort((a, b) => b[1].s - a[1].s || a[1].o - b[1].o)[0][0];
 }
 async function hadOpen(id, push = true) {
   const v = $('#hadView'), body = $('#hadBody');
@@ -4819,7 +4847,8 @@ document.addEventListener('selectionchange', debounce(() => {
   S.selRange = range.cloneRange();
   const raw = sel.toString().split('\n').map(l => l.replace(/[ \t\u00a0]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   S.lastSel = { text, raw, u: S.cur.R.unitOf(range.startContainer) };
-  $('#selbar [data-act="hadith"]').hidden = !hadBookOf(S.cur.b);
+  // the hadith page opens from any book: a hadith book looks in its own volume, any other in all of them
+  $('#selbar [data-act="hadith"]').hidden = !hadBookOf(S.cur.b) && text.split(' ').length < 3;
   const rect = range.getBoundingClientRect();
   const bar = $('#selbar'); bar.hidden = false;
   const bw = bar.offsetWidth, bh = bar.offsetHeight;
