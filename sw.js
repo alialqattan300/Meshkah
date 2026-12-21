@@ -2,17 +2,15 @@
 // - الصفحة دايماً تنجاب من الشبكة أولاً (عشان التحديثات توصل فوراً)، والنسخة المخزنة احتياط لما ينقطع النت.
 // - مكتبات vendor والأيقونات تنحفظ من أول تثبيت، فالقارئ يفتح بدون نت.
 // - ملفات /data (الرواة، الأحاديث، الكتب الكلاسيكية) تنحفظ أول ما تنفتح، وتتحدث بالخلفية لما يكون فيه نت.
-// - الخطوط من Google تنحفظ أول ما تنحمل.
+// - الخطوط من Google يحفظها المتصفح نفسه (كاشها سنة)، فما نلمسها هني.
 // ملفات الكتب نفسها والملاحظات ينحفظون في IndexedDB من الصفحة، مو هني.
 // ما يلمس طلبات Supabase ولا /api.
 // إذا تغيّر ملف في vendor، غيّر رقم SHELL_CACHE عشان ينحمل من جديد.
 const SHELL_CACHE = 'meshkah-shell-v3';
 const DATA_CACHE = 'meshkah-data-v1';
-const FONT_CACHE = 'meshkah-fonts-v1';
-const KEEP = [SHELL_CACHE, DATA_CACHE, FONT_CACHE];
+const KEEP = [SHELL_CACHE, DATA_CACHE];
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon.png', '/icons/apple-touch-icon.png',
   '/vendor/pdf.min.js', '/vendor/pdf.worker.min.js', '/vendor/jszip.min.js', '/vendor/supabase.js', '/privacy.html'];
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {
   // كل ملف لحاله: لو واحد فشل، الباقي ينحفظ
@@ -47,10 +45,6 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  if (FONT_HOSTS.includes(url.hostname)) {
-    e.respondWith(url.hostname === 'fonts.gstatic.com' ? cacheFirst(req, FONT_CACHE) : staleWhileRevalidate(req, FONT_CACHE, e));
-    return;
-  }
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (req.mode === 'navigate') {
