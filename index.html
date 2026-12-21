@@ -397,6 +397,14 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .auth-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(20 40 35 / .15); }
 .auth form h2 { margin: 0; font-size: 19px; }
 .auth .steps { margin: 0; padding-inline-start: 20px; color: var(--muted); font-size: 13.5px; line-height: 1.9; }
+.guest-box { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line, rgba(0,0,0,.1)); }
+.guest-box .hint { margin: 0; font-size: 13px; }
+.need-acct { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.45); }
+.need-acct > div { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 12px; background: var(--bg, #fff); color: var(--ink, inherit); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.need-acct h2 { margin: 0; font-size: 1.1rem; }
+.need-acct p { margin: 0; line-height: 1.8; }
+.need-acct .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.need-acct .row .btn { flex: 1; }
 .auth .switch { text-align: center; font-size: 13.5px; color: var(--muted); }
 .auth .switch button { border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; padding: 0 2px; }
 .auth .sent { display: flex; flex-direction: column; gap: 10px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 14px; padding: 18px; line-height: 1.8; }
@@ -612,6 +620,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <p class="status" id="authStatus" role="status" aria-live="polite"></p>
         <p class="switch" id="authSwitch">ما عندك حساب؟ <button type="button" id="toUp">سوّ حساب جديد</button></p>
       </form>
+      <div class="guest-box" id="guestBox">
+        <button class="btn" id="guestGo" type="button">ادخل كضيف</button>
+        <p class="hint">تقرا وتبحث في المكتبة بدون حساب، وملاحظاتك ومكانك ينحفظون على هالجهاز بس. أدوات Claude (التلخيص والتشكيل والاختبارات وغيرها) تحتاج حساب.</p>
+      </div>
       <div class="sent" id="authSent" hidden role="status">
         <h2>باقي خطوة وحدة</h2>
         <p>أرسلنا رمز تأكيد إلى <b id="sentTo"></b>. اكتب الرمز اللي في الرسالة هني:</p>
@@ -663,6 +675,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <div class="mp-row">
             <button class="btn ghost small" id="guideBtn" type="button">طريقة الاستخدام</button>
             <button class="btn ghost small" id="signOutBtn" type="button">خروج</button>
+          </div>
+          <div class="mp-row" id="guestActs" hidden>
+            <button class="btn small primary" id="guestUp" type="button">سوّ حساب</button>
+            <button class="btn small" id="guestIn" type="button">عندي حساب</button>
           </div>
           <div class="mp-row" id="delAcct">
             <button class="btn ghost small" id="delAcctBtn" type="button" style="color:var(--bad)">حذف الحساب</button>
@@ -1265,12 +1281,14 @@ const Meta = {
   cloudAt: new Map(), // book id -> updated_at of the account's copy, as last seen here
   async init(user) {
     this.uid = user.id;
+    if (user.guest) { this.mode = 'local'; this.canAdd = false; return; }
     const { data } = await sb.from('midad_admins').select('user_id').eq('user_id', user.id).maybeSingle();
     this.canAdd = !!data;
   },
   async list() {
     const local = ((await IDB.all('meta')) || []).filter(m => m && m.id && m.owner === this.uid);
     const byId = new Map(local.map(m => [m.id, m]));
+    if (this.mode === 'local') return [...byId.values()];
     const { data, error } = await sb.from('midad_user_books').select('book_id,state,updated_at');
     if (error) this.cloudFailed = true;
     this.pending = new Set();
@@ -1290,6 +1308,7 @@ const Meta = {
   // and writes the merge back. Returns the merged state, so the caller can show what came from elsewhere.
   async save(id, data) {
     await IDB.put('meta', this.uid + ':' + id, Object.assign({ owner: this.uid }, data)).catch(() => {});
+    if (this.mode === 'local') return data;
     const { data: row, error: readError } = await sb.from('midad_user_books').select('state').eq('book_id', id).maybeSingle();
     if (readError) throw readError;
     const merged = row && row.state && typeof row.state === 'object' ? mergeState(row.state, data) : data;
@@ -1303,6 +1322,7 @@ const Meta = {
   },
   async remove(id) {
     await IDB.del('meta', this.uid + ':' + id);
+    if (this.mode === 'local') return;
     await sb.from('midad_user_books').delete().eq('book_id', id);
   },
 };
@@ -4032,6 +4052,7 @@ function voiceErr(c) {
 async function sendVoice(blob) {
   const st = $('#voiceStatus');
   if (blob.size > 8 * 1024 * 1024) { st.className = 'status err'; st.textContent = voiceErr('audio_too_large'); return; }
+  if (isGuest()) { needAccount(); st.className = 'status err'; st.textContent = 'تسجيل الصوت يحتاج حساب.'; return; }
   st.className = 'status'; st.textContent = 'يحوّل الصوت لكلام…';
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -5316,6 +5337,7 @@ function blobB64(blob) {
 }
 const ERR_RE = /\n?\[\[ERROR:([a-z_]+)\]\]\s*$/;
 async function callClaude(prompt, opts = {}) {
+  if (isGuest()) { needAccount(); throw { code: 'guest' }; }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) throw { code: 'not_granted' };
   const body = { prompt, task: opts.task };
@@ -5356,6 +5378,7 @@ async function sampleLimits(sample) {
 }
 function errText(e) {
   const c = e && e.code;
+  if (c === 'guest') return 'هالأداة تحتاج حساب. سوّ حساب من القائمة (☰) وبتنتقل له ملاحظاتك.';
   if (c === 'not_granted') return 'انتهى تسجيل دخولك. اطلع وادخل مرة ثانية.';
   if (c === 'rate_limited') return 'وصلت حد الاستخدام اليومي. جرّب بكرة.';
   if (c === 'not_configured') return 'التلخيص مو مفعّل للحين. صاحب الموقع لازم يضيف مفتاح Claude.';
@@ -6048,13 +6071,65 @@ async function deleteAccount(e) {
   location.reload();
 }
 $('#delAcctBtn').addEventListener('click', askDeleteAccount);
+/* ---- guest mode ----
+   A guest reads the library with no account: no sign-in, nothing written to the database.
+   Notes and reading places stay on this device (IndexedDB, owner «guest»). Claude and voice ask for an account.
+   When the guest signs up or signs in on this device, their notes move into the account. */
+const GUEST_KEY = 'meshkah.guest', GUEST_ID = 'guest';
+const isGuest = () => Meta.uid === GUEST_ID;
+function startGuest() {
+  try { localStorage.setItem(GUEST_KEY, '1'); } catch { /* private mode: guest for this visit */ }
+  startApp({ id: GUEST_ID, guest: true });
+}
+function leaveGuest(mode) {
+  try { localStorage.removeItem(GUEST_KEY); } catch { /* ignore */ }
+  try { localStorage.setItem('meshkah.guestSignup', mode); } catch { /* ignore */ }
+  location.reload();
+}
+function needAccount() {
+  if ($('#needAcct')) return;
+  const box = el('div', { class: 'need-acct', id: 'needAcct', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'needAcctT' },
+    el('div', {},
+      el('h2', { id: 'needAcctT', text: 'هالأداة تحتاج حساب' }),
+      el('p', { text: 'أدوات Claude مثل التلخيص والتشكيل والاختبارات تشتغل بالحساب بس. سوّ حساب مجاني، وكل ملاحظاتك ومكانك اللي حفظتهم كضيف بتنتقل له.' }),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn primary', type: 'button', onclick: () => leaveGuest('up') }, 'سوّ حساب'),
+        el('button', { class: 'btn', type: 'button', onclick: () => leaveGuest('in') }, 'عندي حساب')),
+      el('button', { class: 'btn ghost', type: 'button', onclick: () => box.remove() }, 'مو الحين')));
+  box.addEventListener('click', e => { if (e.target === box) box.remove(); });
+  document.body.append(box);
+  box.querySelector('.btn.primary').focus();
+}
+// the guest's notes on this device become the account's; returns the books that moved
+async function adoptGuestNotes(uid) {
+  const all = (await IDB.all('meta')) || [];
+  const moved = [];
+  for (const g of all.filter(m => m && m.id && m.owner === GUEST_ID)) {
+    const { owner, ...st } = g;
+    const mine = await IDB.get('meta', uid + ':' + g.id);
+    const merged = mine ? mergeState(mine, st) : st;
+    merged.updatedAt = Date.now();
+    await IDB.put('meta', uid + ':' + g.id, Object.assign({}, merged, { owner: uid })).catch(() => {});
+    await IDB.del('meta', GUEST_ID + ':' + g.id);
+    moved.push(g.id);
+  }
+  return moved;
+}
+$('#guestGo').addEventListener('click', startGuest);
+$('#guestUp').addEventListener('click', () => leaveGuest('up'));
+$('#guestIn').addEventListener('click', () => leaveGuest('in'));
 let started = false;
 async function startApp(user) {
   if (started) return; started = true;
   showView('lib');
-  $('#who').textContent = user.email || '';
+  const guest = !!user.guest;
+  $('#who').textContent = guest ? 'أنت داخل كضيف' : user.email || '';
+  $('#signOutBtn').hidden = guest; $('#delAcctBtn').hidden = guest; $('#guestActs').hidden = !guest;
+  if (!guest) try { localStorage.removeItem(GUEST_KEY); } catch { /* ignore */ }
   await Meta.init(user);
+  const moved = guest ? [] : await adoptGuestNotes(user.id);
   const metas = await Meta.list();
+  if (moved.length) { for (const id of moved) (Meta.pending || (Meta.pending = new Set())).add(id); toast('نقلت ملاحظاتك ومكانك اللي حفظتهم كضيف لحسابك'); }
   S.userState = new Map(metas.filter(m => m && m.id).map(m => [m.id, m]));
   if (Meta.canAdd) {
     const u = S.userState.get(SAMPLE_ID);
@@ -6065,7 +6140,7 @@ async function startApp(user) {
   applyUI(); showSync();
   watchLibrary();
   watchSync();
-  maybeShowGuide(user);
+  if (!guest) maybeShowGuide(user);
 }
 function keptUser() {
   try { const t = JSON.parse(localStorage.getItem('sb-' + new URL(SB_URL).hostname.split('.')[0] + '-auth-token') || 'null'); return t && t.user && t.user.id ? t.user : null; } catch { return null; }
@@ -6077,7 +6152,12 @@ async function boot() {
     if (u && (navigator.onLine === false || (error && /fetch|network|retry/i.test(String(error.name) + String(error.message))))) {
       setOffline(true); startApp(u); return;
     }
-    showView('auth'); guideFirstVisit(null); return;
+    let guest = false; try { guest = localStorage.getItem(GUEST_KEY) === '1'; } catch { /* ignore */ }
+    if (guest) { startGuest(); return; }
+    showView('auth');
+    let want = null; try { want = localStorage.getItem('meshkah.guestSignup'); localStorage.removeItem('meshkah.guestSignup'); } catch { /* ignore */ }
+    if (want === 'up' || want === 'in') { authMode(want); setTimeout(() => $('#authEmail').focus(), 50); return; }
+    guideFirstVisit(null); return;
   }
   startApp(session.user);
   guideFirstVisit(session.user);
@@ -6085,7 +6165,7 @@ async function boot() {
 function showSync() {
   const sync = $('#sync');
   sync.dataset.mode = Meta.mode;
-  sync.textContent = S.offline ? 'بدون نت الحين: ملاحظاتك تنحفظ على جهازك وتطلع لحسابك لما يرجع النت' : Meta.cloudFailed ? 'ما قدرت أتصل بحسابك الحين' : 'ملاحظاتك ومكانك محفوظة في حسابك، وتطلع لك على كل أجهزتك';
+  sync.textContent = isGuest() ? 'ملاحظاتك ومكانك محفوظة على هالجهاز بس. سوّ حساب عشان تطلع لك على كل أجهزتك.' : S.offline ? 'بدون نت الحين: ملاحظاتك تنحفظ على جهازك وتطلع لحسابك لما يرجع النت' : Meta.cloudFailed ? 'ما قدرت أتصل بحسابك الحين' : 'ملاحظاتك ومكانك محفوظة في حسابك، وتطلع لك على كل أجهزتك';
 }
 boot();
 </script>
