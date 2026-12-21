@@ -504,6 +504,18 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .hv-treew { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; -webkit-overflow-scrolling: touch; }
 .hv-tree { display: block; margin: 0 auto; font-family: var(--f-ui); }
 @media (max-width: 600px) { .hv-tabs { flex-wrap: nowrap; overflow-x: auto; } .hv-tabs button { white-space: nowrap; } }
+/* جاهز للنشر: the hadith ready to post, with its sources under it */
+.hv-pub { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; }
+.hv-pub-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.hv-pub-h h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 18px; color: var(--accent); }
+.hv-pub-t { margin-top: 12px; font-family: var(--f-read); font-size: calc(19px * var(--fs, 1)); line-height: 2.1; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; user-select: text; -webkit-user-select: text; }
+.hv-pub-t b { font-weight: 700; }
+.hv-pub-src { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); text-align: center; font-size: 14.5px; line-height: 2; color: var(--muted); user-select: text; -webkit-user-select: text; }
+.hv-pub-src h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--accent); }
+.hv-pub-src ul { list-style: none; margin: 0; padding: 0; }
+.hv-pub .row { margin-top: 12px; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.hv-pub-img { margin-top: 12px; text-align: center; }
+.hv-pub-img img { max-width: min(100%, 420px); border-radius: 10px; border: 1px solid var(--line); box-shadow: var(--page-shadow); }
 .hs-form { display: flex; gap: 8px; margin-top: 6px; }
 .hs-form input { flex: 1; min-width: 0; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
 .hs-opts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
@@ -2539,7 +2551,7 @@ function hadRender() {
       el('button', { role: 'tab', 'aria-selected': String(HAD.tab === t), onclick: () => { HAD.tab = t; hadRender(); } }, label, c != null ? el('span', { class: 'cnt', text: num(c) }) : null)));
   const panel = el('div', { class: 'hv-panel', role: 'tabpanel' });
   body.append(crumb, el('h2', { class: 'hv-h', id: 'hadH', text: `الحديث ${hadNum(h.n)}` }), el('div', { class: 'hv-cite', text: `الجزء ${hadNum(k.v)}، الصفحة ${hadNum(h.p)}` }),
-    el('div', { class: 'hv-card' }, text, acts), tabs, panel);
+    el('div', { class: 'hv-card' }, text, acts), hadPublish(k, h, voc && !HAD.plain ? voc : null), tabs, panel);
   if (HAD.tab === 'src') hadSources(panel, h);
   else if (HAD.tab === 'cmp') hadCompare(panel, k, h);
   else if (HAD.tab === 'sanad') hadSanad(panel, h);
@@ -2549,6 +2561,143 @@ function hadRender() {
   else hadTakhrij(panel, k, h);
 }
 function hadId(k, h) { return `${k.b}-${k.v}-${h.i}`; }
+
+/* ---- جاهز للنشر: the hadith as it would be posted, with the books it is in under it,
+   to copy, share, or save as a picture */
+HAD.pubFull = false;
+// In the short form the chain is cut to its last link before the Imam: «عن زرارة، عن أبي عبد الله عليه السلام قال: …».
+// Returns where the shown text starts, as an index in t (s is where the sanad ends).
+function hadPubCut(t, s) {
+  if (!s) return 0;
+  const map = [];
+  let bare = '';
+  for (let i = 0; i < s; i++) if (!/[\u064B-\u0652\u0670]/.test(t[i])) { bare += t[i]; map.push(i); }
+  let last = -1;
+  for (const m of bare.matchAll(/(?:عليه|عليهما|عليهم)\s*السلام|صلى\s*الله\s*عليه/g)) last = m.index;
+  if (last < 0) return s;
+  const before = bare.slice(0, last);
+  let at = -1;
+  for (const m of before.matchAll(/(^|[\s،,:])عن\s/g)) at = m.index + m[1].length;
+  if (at < 0) for (const m of before.matchAll(/(^|[\s،,:])قال\s/g)) at = m.index + m[1].length;
+  return at < 0 ? 0 : map[at];
+}
+// the text to post as [lead, body]: lead is the part of the chain kept (bold), body is the matn
+function hadPubText(h, voc) {
+  const t = voc ? voc.t : h.t;
+  const s = voc ? voc.s : h.s;
+  if (HAD.pubFull) return [t.slice(0, s).trim(), t.slice(s).replace(/^[\s،,.:]+/, '').trim()];
+  const c = hadPubCut(h.t, h.s), from = voc ? vocSplit(voc.t, c) : c;
+  return [t.slice(from, s).trim(), t.slice(s).replace(/^[\s،,.:]+/, '').trim()];
+}
+function hadPubPlain(lead, body, cites) {
+  const lines = [[lead, body].filter(Boolean).join(' '), '', 'المصادر:', ...cites.parts.map(c => '- ' + c)];
+  if (cites.meaning.length) lines.push('وورد بمعناه في:', ...cites.meaning.slice(0, 6).map(c => '- ' + c));
+  return lines.join('\n');
+}
+function hadPublish(k, h, voc) {
+  const [lead, body] = hadPubText(h, voc), cites = hadCites(k, h), plain = hadPubPlain(lead, body, cites);
+  const img = el('div', { class: 'hv-pub-img', id: 'hadPubImg' });
+  const src = el('div', { class: 'hv-pub-src' },
+    el('h4', { text: 'المصادر' }), el('ul', null, cites.parts.map(c => el('li', { text: c }))),
+    cites.meaning.length ? [el('h4', { text: 'وورد بمعناه في', style: 'margin-top:6px' }), el('ul', null, cites.meaning.slice(0, 6).map(c => el('li', { text: c })))] : null);
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ text: plain }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    copyText(plain); toast('انسخ الحديث مع مصادره، الصقه وين ما تبي.');
+  };
+  return el('section', { class: 'hv-pub', 'aria-labelledby': 'hadPubH' },
+    el('div', { class: 'hv-pub-h' }, el('h3', { id: 'hadPubH', text: 'جاهز للنشر' }),
+      h.s ? el('div', { class: 'chips', role: 'group', 'aria-label': 'السند' },
+        el('button', { 'aria-pressed': String(!HAD.pubFull), text: 'مختصر', onclick: () => { HAD.pubFull = false; hadRender(); } }),
+        el('button', { 'aria-pressed': String(HAD.pubFull), text: 'بالسند كامل', onclick: () => { HAD.pubFull = true; hadRender(); } })) : null),
+    el('div', { class: 'hv-pub-t' }, lead ? el('b', { text: lead }) : null, lead && body ? ' ' : null, body),
+    src,
+    voc && voc.ai ? el('p', { class: 'hint', style: 'margin-top:8px;text-align:center', text: 'التشكيل آلي، فراجعه قبل ما تنشره.' }) : null,
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small primary', text: 'انسخ', onclick: () => { copyText(plain); toast('انسخ الحديث مع مصادره.'); } }),
+      el('button', { class: 'btn small', text: 'شارك', onclick: share }),
+      el('button', { class: 'btn small', text: 'صورة للنشر', onclick: () => hadPubImage(img, lead, body, cites) })),
+    img);
+}
+// The picture: 1080 wide, 1350 high (Instagram's 4:5) when the text fits, taller when it doesn't
+async function hadPubDraw(lead, body, cites) {
+  const RF = '"Noto Naskh Arabic", "Traditional Arabic", serif', DF = '"Reem Kufi", "IBM Plex Sans Arabic", sans-serif', BF = '"Aref Ruqaa", serif';
+  try {
+    await withTimeout(Promise.all([`400 40px ${RF}`, `700 40px ${RF}`, `600 30px ${DF}`, `700 40px ${BF}`].map(f => document.fonts.load(f, 'مشكاة حديث'))), 4000);
+  } catch { /* draw with what is there */ }
+  const W = 1080, PAD = 110, MAXW = W - PAD * 2;
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const words = [...(lead ? lead.split(/\s+/).filter(Boolean).map(w => ({ w, b: true })) : []), ...body.split(/\s+/).filter(Boolean).map(w => ({ w, b: false }))];
+  const wrap = (list, size, family, bold) => {
+    const lines = []; let cur = [], cw = 0;
+    for (const x of list) {
+      g.font = `${(bold != null ? bold : x.b) ? 700 : 400} ${size}px ${family}`;
+      const ww = g.measureText(x.w).width, sp = size * 0.28;
+      if (cur.length && cw + sp + ww > MAXW) { lines.push({ ws: cur, w: cw }); cur = []; cw = 0; }
+      cw += (cur.length ? sp : 0) + ww; cur.push({ ...x, ww });
+    }
+    if (cur.length) lines.push({ ws: cur, w: cw });
+    return lines;
+  };
+  const srcLines = [...cites.parts, ...(cites.meaning.length ? ['وورد بمعناه في:', ...cites.meaning.slice(0, 4)] : [])];
+  const CS = 27, CLH = CS * 1.85;
+  // the block (rule, text, rule, sources) sits between the frame's top and the name at the foot
+  const TOP = 100, FOOT = 180, fixed = TOP + 70 + 90 + 46 + srcLines.length * CLH + FOOT;
+  let size = 56, lines, LH;
+  for (; size >= 30; size -= 2) { lines = wrap(words, size, RF); LH = size * 2.05; if (fixed + lines.length * LH <= 1350) break; }
+  if (size < 30) { size = 30; lines = wrap(words, size, RF); LH = size * 2.05; }
+  const textH = lines.length * LH, H = Math.max(1350, Math.ceil(fixed + textH));
+  c.width = W; c.height = H;
+  // paper, frame and corners
+  g.fillStyle = '#f7f3e8'; g.fillRect(0, 0, W, H);
+  const ACC = '#1d5c57', INK = '#1b2421', MUT = '#5d6863';
+  g.strokeStyle = ACC; g.lineWidth = 4; g.strokeRect(36, 36, W - 72, H - 72);
+  g.lineWidth = 1.5; g.strokeRect(50, 50, W - 100, H - 100);
+  const diamond = (x, y, r) => { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); };
+  g.fillStyle = ACC; for (const [x, y] of [[50, 50], [W - 50, 50], [50, H - 50], [W - 50, H - 50]]) diamond(x, y, 12);
+  const rule = y => { g.strokeStyle = ACC; g.lineWidth = 1.5; g.beginPath(); g.moveTo(W / 2 - 220, y); g.lineTo(W / 2 - 22, y); g.moveTo(W / 2 + 22, y); g.lineTo(W / 2 + 220, y); g.stroke(); g.fillStyle = ACC; diamond(W / 2, y, 9); };
+  g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
+  // the block, centred between the top of the frame and the name at the foot
+  let y = TOP + Math.max(0, (H - fixed - textH) / 2);
+  rule(y); y += 70;
+  for (const ln of lines) {
+    let x = W / 2 + ln.w / 2;
+    for (const x0 of ln.ws) {
+      g.font = `${x0.b ? 700 : 400} ${size}px ${RF}`; g.fillStyle = x0.b ? ACC : INK;
+      g.fillText(x0.w, x, y + LH / 2); x -= x0.ww + size * 0.28;
+    }
+    y += LH;
+  }
+  y += 40; rule(y); y += 50;
+  g.textAlign = 'center';
+  g.font = `600 30px ${DF}`; g.fillStyle = ACC; g.fillText('المصادر', W / 2, y); y += 46;
+  for (const t of srcLines) {
+    g.font = `${t.endsWith(':') ? 600 : 400} ${CS}px ${RF}`; g.fillStyle = t.endsWith(':') ? ACC : MUT;
+    g.fillText(t, W / 2, y, MAXW); y += CLH;
+  }
+  g.font = `700 44px ${BF}`; g.fillStyle = ACC; g.fillText('مشكاة', W / 2, H - 100);
+  return c;
+}
+async function hadPubImage(box, lead, body, cites) {
+  box.textContent = '';
+  // past this a picture gets too tall to post (and some phones can't draw it)
+  if (lead.length + body.length > 2500) { box.append(el('p', { class: 'hint', text: 'الحديث طويل كثير على صورة. انسخه نص أو اختار «مختصر».' })); return; }
+  const st = el('div', { class: 'status', text: 'أجهز الصورة…' }); box.append(st);
+  let blob, tall = false;
+  try {
+    const c = await hadPubDraw(lead, body, cites);
+    tall = c.height > 1350;
+    blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/png'));
+    c.width = c.height = 0;
+  } catch (e) { st.className = 'status err'; st.textContent = 'ما قدرت أسوي الصورة. ' + errText(e); return; }
+  const { k, h } = HAD.cur, name = `مشكاة-${hadName(k.b)}-${k.v}-${h.n}.png`.replace(/\s+/g, '-');
+  const url = URL.createObjectURL(blob), file = new File([blob], name, { type: 'image/png' });
+  box.textContent = '';
+  box.append(el('img', { src: url, alt: 'صورة الحديث مع مصادره' }),
+    tall ? el('p', { class: 'hint', style: 'margin-top:6px', text: 'الحديث طويل، فالصورة أطول من مقاس انستقرام.' }) : null,
+    el('div', { class: 'row' },
+      navigator.canShare && navigator.canShare({ files: [file] }) ? el('button', { class: 'btn small primary', text: 'شارك الصورة', onclick: async () => { try { await navigator.share({ files: [file] }); } catch { /* closed */ } } }) : null,
+      el('a', { class: 'btn small', href: url, download: name, text: 'نزّل الصورة' })));
+}
 function hadSources(panel, h) {
   if (!h.x.length) { panel.append(el('p', { class: 'hint', text: 'ما لقيت هالحديث في كتب الحديث الثانية. يمكن ورد بلفظ مختلف كثير، أو في كتب مو موجودة هني.' })); return; }
   for (const rel of ['same', 'part', 'meaning']) {
@@ -2605,13 +2754,18 @@ async function hadRawi(out, name, id) {
   };
   show(ids[0]);
 }
-function hadTakhrij(panel, k, h) {
+// where the hadith is: this book first in the usual order with the others that carry it, then those with its meaning
+function hadCites(k, h) {
   const rows = [[k.b, k.v, h.p, h.n]];
-  for (const [id, rel, p, n] of h.x) if (rel !== 'meaning') { const t = hadSplitId(id); rows.push([t.b, t.v, p, n]); }
+  for (const [id, rel, p, n] of h.x) if (rel !== 'meaning') { const t = hadSplitId(id); if (t) rows.push([t.b, t.v, p, n]); }
   rows.sort((a, b) => HAD_ORDER.indexOf(a[0]) - HAD_ORDER.indexOf(b[0]) || a[1] - b[1] || a[2] - b[2]);
   const seen = new Set();
   const parts = rows.map(r => hadCite(...r)).filter(s => !seen.has(s) && seen.add(s));
-  const meaning = h.x.filter(x => x[1] === 'meaning').map(([id, , p, n]) => { const t = hadSplitId(id); return hadCite(t.b, t.v, p, n); });
+  const meaning = h.x.filter(x => x[1] === 'meaning').map(([id, , p, n]) => { const t = hadSplitId(id); return t ? hadCite(t.b, t.v, p, n) : null; }).filter(Boolean);
+  return { parts, meaning };
+}
+function hadTakhrij(panel, k, h) {
+  const { parts, meaning } = hadCites(k, h);
   const line = parts.join('؛ ') + '.' + (meaning.length ? ` وورد بمعناه في: ${meaning.slice(0, 6).join('؛ ')}.` : '');
   panel.append(el('p', { class: 'hint', text: 'تخريج جاهز تنسخه للحاشية. يجمع مواضع الحديث في الكتب الأربعة ثم الوسائل والمستدرك والبحار.' }),
     el('div', { class: 'hv-takh', text: line }),
