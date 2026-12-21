@@ -324,6 +324,19 @@ textarea { width: 100%; min-height: 64px; resize: vertical; }
 .results mark { background: var(--hl-1); color: inherit; border-radius: 2px; }
 .sec-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+/* فهرس: the book's own headings */
+.toc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.toc li button { width: 100%; text-align: start; border: 0; background: none; color: inherit; border-radius: 8px; padding: 7px 10px; display: flex; gap: 10px; align-items: baseline; font-family: var(--f-read); font-size: 15px; line-height: 1.6; cursor: pointer; }
+.toc li button:hover { background: var(--accent-soft); }
+.toc li.l2 button { padding-inline-start: 26px; }
+.toc li.l3 button { padding-inline-start: 42px; font-size: 14px; }
+.toc li.here button { background: var(--accent-soft); font-weight: 700; }
+.toc .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toc .p { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.toc mark { background: var(--hl-1); color: inherit; border-radius: 2px; }
+.toc-go { margin-top: 14px; align-items: center; }
+.toc-go input { width: 6.5em; }
+.chap .tocflash { background: var(--accent-soft); border-radius: 6px; transition: background 1.4s; }
 .item { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--paper); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .item.focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .item .q { font-family: var(--f-read); font-size: 15px; line-height: 1.8; margin: 0; padding-inline-start: 10px; border-inline-start: 4px solid var(--hl-1); overflow-wrap: anywhere; }
@@ -793,6 +806,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <svg class="icon" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
           علامة
         </button>
+        <button class="btn" data-open="toc">فهرس</button>
         <button class="btn" data-open="search">بحث</button>
         <button class="btn" data-open="notes">ملاحظاتي</button>
         <button class="btn" data-open="summary">لخّص</button>
@@ -809,6 +823,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <aside id="drawer" hidden aria-label="الأدوات">
         <div class="dhead">
           <nav class="tabs" role="tablist">
+            <button role="tab" data-tab="toc">فهرس</button>
             <button role="tab" data-tab="search">بحث</button>
             <button role="tab" data-tab="notes">ملاحظاتي</button>
             <button role="tab" data-tab="summary">تلخيص</button>
@@ -821,6 +836,20 @@ details.item summary { cursor: pointer; font-weight: 500; }
           </button>
         </div>
         <div class="dbody">
+          <!-- فهرس: the book's own headings, tap one to go to it -->
+          <div class="panel" data-panel="toc" hidden>
+            <form class="row" id="tocForm" role="search">
+              <input type="search" id="tocQ" placeholder="اكتب كلمة من عنوان الباب" aria-label="صفّ الفهرس بكلمة" style="flex:1;min-width:0">
+            </form>
+            <div class="status" id="tocStatus" role="status"></div>
+            <ol class="toc" id="tocList"></ol>
+            <form class="row toc-go" id="tocGo" hidden>
+              <label class="lbl" for="tocPage">روح لصفحة</label>
+              <input type="text" id="tocPage" inputmode="numeric" autocomplete="off" aria-label="رقم الصفحة">
+              <button class="btn">روح</button>
+            </form>
+          </div>
+
           <!-- search -->
           <div class="panel" data-panel="search">
             <form class="row" id="searchForm">
@@ -957,6 +986,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
     <!-- phone: four buttons at the bottom; «أدوات» opens the rest -->
     <nav class="rnav" id="rnav" aria-label="أدوات القارئ">
       <div class="rsheet" id="rTools" hidden role="group" aria-label="أدوات">
+        <button type="button" data-open="toc">فهرس</button>
         <button type="button" data-open="summary">لخّص</button>
         <button type="button" data-open="tashkeel">تشكيل</button>
         <button type="button" data-open="quiz">اختبرني</button>
@@ -4429,6 +4459,24 @@ function ChapterReader(book, scroller, b) {
       setTimeout(() => unwrap(s, 'mark.flash'), 2600);
     },
     goHighlight(h) { this.jump(h.u, h.start, h.end); },
+    // فهرس: the headings inside the chapters (a converted page's «## » lines, an EPUB's h1–h6);
+    // a chapter with no heading of its own is listed by its title, unless the title is only «صفحة …»
+    toc() {
+      const out = [];
+      secs.forEach((s, u) => {
+        const hs = [...s.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(h => !h.classList.contains('pgno') && h.textContent.trim());
+        if (hs.length) hs.forEach(h => out.push({ u, t: h.textContent, lv: +h.tagName[1], node: h }));
+        else if (book.chapters[u].title && !/^صفحة /.test(titles[u])) out.push({ u, t: titles[u], lv: 1, node: s });
+      });
+      return out;
+    },
+    tocTop(e) { return e.node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop; },
+    goToc(e) {
+      scroller.scrollTop = Math.max(0, this.tocTop(e) - 12);
+      e.node.classList.add('tocflash'); setTimeout(() => e.node.classList.remove('tocflash'), 1800);
+    },
+    paged: titles.some(t => /^صفحة /.test(t)),
+    pageU(n) { const i = titles.indexOf(`صفحة ${num(n)}`); return i < 0 ? null : i; },
     setFont() { document.documentElement.style.setProperty('--fs', S.fs); },
     destroy() { book.revoke && book.revoke(); },
   };
@@ -4549,6 +4597,30 @@ async function PdfReader(file, scroller, b) {
       this.scrollTo(u, len ? Math.max(0, a / len - 0.08) : 0);
       const p = pages[u]; p.classList.add('flash'); setTimeout(() => p.classList.remove('flash'), 1800);
     },
+    // فهرس: the PDF's own bookmarks; without them, the headings of its converted text
+    async toc() {
+      const out = [];
+      try {
+        const walk = async (items, lv) => {
+          for (const it of items || []) {
+            let u = null;
+            try {
+              let d = it.dest; if (typeof d === 'string') d = await pdf.getDestination(d);
+              if (Array.isArray(d) && d[0] != null) u = typeof d[0] === 'number' ? d[0] : await pdf.getPageIndex(d[0]);
+            } catch { /* a bookmark that points nowhere */ }
+            if (u != null && u >= 0 && u < n && String(it.title || '').trim()) out.push({ u, t: it.title, lv });
+            if (it.items && it.items.length) await walk(it.items, lv + 1);
+          }
+        };
+        await walk(await pdf.getOutline(), 1);
+      } catch (e) { console.warn('pdf outline', e); }
+      if (!out.length && ptx) ptx.forEach((t, u) => pageLines(t).filter(x => x.title).forEach(x => out.push({ u, t: x.parts.join(' '), lv: 1 })));
+      return out;
+    },
+    tocTop(e) { return pages[e.u].offsetTop; },
+    goToc(e) { this.scrollTo(e.u, 0); const p = pages[e.u]; p.classList.add('flash'); setTimeout(() => p.classList.remove('flash'), 1800); },
+    paged: true,
+    pageU(k) { return k >= 1 && k <= n ? k - 1 : null; },
     goHighlight(h) { const r = h.rects && h.rects[0]; this.scrollTo(h.u, r ? Math.max(0, r.y - 0.1) : 0); const p = pages[h.u]; p.classList.add('flash'); setTimeout(() => p.classList.remove('flash'), 1800); },
     async pageImage(u) {
       const page = await pdf.getPage(u + 1); const v = page.getViewport({ scale: 1 });
@@ -4799,7 +4871,7 @@ function closeReader() {
   savePos(true);
   try { S.cur.R.destroy(); } catch { /* ignore */ }
   if (ro) { ro.disconnect(); ro = null; }
-  S.cur = null; S.lastSel = null; S.selRange = null;
+  S.cur = null; S.lastSel = null; S.selRange = null; TOC.cur = null; TOC.list = [];
   $('#idxNote').hidden = true;
   closeDrawer(); rToolsShow(false);
 }
@@ -4892,6 +4964,7 @@ function openDrawer(tab, focusId) {
   $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', String(t.dataset.open === tab)));
   rToolsShow(false);
   if (tab === 'notes') refreshNotes(focusId);
+  if (tab === 'toc') tocOpen();
   if (tab === 'search') setTimeout(() => $('#q').focus({ preventScroll: true }), 50);
 }
 function closeDrawer() { $('#drawer').hidden = true; $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
@@ -4906,6 +4979,81 @@ $('#rnBm').addEventListener('click', () => { rToolsShow(false); addBookmark('');
 $('#rtAlt').addEventListener('click', () => { rToolsShow(false); $('#altView').click(); });
 $('#rtZoomIn').addEventListener('click', () => zoom(1));
 $('#rtZoomOut').addEventListener('click', () => zoom(-1));
+
+/* ================= فهرس (table of contents) ================= */
+// Built from the book itself the first time it is opened for a book; nothing is stored.
+const TOC = { cur: null, list: [] };
+function tocClean(list) {
+  // the heading levels in use become 1–3, and a heading repeated right after itself (a running head) is listed once
+  const lvs = [...new Set(list.map(e => e.lv))].sort((a, b) => a - b);
+  const out = [];
+  for (const e of list) {
+    const t = String(e.t).replace(/\s+/g, ' ').trim().slice(0, 180); if (!t) continue;
+    const prev = out[out.length - 1];
+    if (prev && prev.t === t && e.u - prev.u <= 1) continue;
+    out.push(Object.assign({}, e, { t, lv: Math.min(3, lvs.indexOf(e.lv) + 1), k: norm(t) }));
+  }
+  return out;
+}
+async function tocOpen() {
+  const c = S.cur; if (!c) return;
+  const R = c.R;
+  $('#tocGo').hidden = !R.paged;
+  if (TOC.cur !== c) {
+    TOC.cur = c; TOC.list = []; $('#tocQ').value = ''; $('#tocList').textContent = '';
+    $('#tocStatus').className = 'status'; $('#tocStatus').textContent = 'يجهّز الفهرس…';
+    let list = [];
+    try { list = tocClean(await R.toc()); } catch (e) { console.warn('toc', e); }
+    if (S.cur !== c) return;
+    TOC.list = list;
+  }
+  tocRender(true);
+}
+function tocRender(showHere) {
+  const c = S.cur; if (!c || TOC.cur !== c) return;
+  const R = c.R, all = TOC.list, ul = $('#tocList'), st = $('#tocStatus');
+  ul.textContent = '';
+  if (!all.length) {
+    st.textContent = R.paged ? 'هالكتاب ما فيه عناوين أبواب، فما طلع له فهرس. تقدر تروح لأي صفحة من تحت.' : 'هالكتاب ما فيه عناوين أبواب، فما طلع له فهرس.';
+    $('#tocForm').hidden = true; return;
+  }
+  $('#tocForm').hidden = false;
+  const q = norm($('#tocQ').value), words = q ? q.split(' ') : [];
+  const shown = words.length ? all.filter(e => words.every(w => e.k.includes(w))) : all;
+  st.textContent = words.length ? (shown.length ? `${num(shown.length)} من ${num(all.length)} عنوان` : 'ما فيه عنوان فيه هالكلمة.') : `${num(all.length)} عنوان`;
+  // the heading you are reading under now
+  let here = -1;
+  if (!words.length) {
+    const top = c.R.kind === 'pdf' ? null : $('#scroller').scrollTop + $('#scroller').clientHeight / 3, cu = R.current().u;
+    for (let i = 0; i < all.length; i++) {
+      const e = all[i];
+      if (top == null ? e.u <= cu : R.tocTop(e) <= top) here = i; else break;
+    }
+  }
+  const frag = document.createDocumentFragment(); let hereLi = null;
+  shown.forEach((e, i) => {
+    const li = el('li', { class: 'l' + e.lv + (i === here ? ' here' : '') },
+      el('button', { type: 'button', onclick: () => { R.goToc(e); if (window.innerWidth <= 760) closeDrawer(); } },
+        el('span', { class: 't', text: e.t }), el('span', { class: 'p', text: R.short(e.u) })));
+    if (i === here) { hereLi = li; li.firstChild.setAttribute('aria-current', 'true'); }
+    frag.append(li);
+  });
+  ul.append(frag);
+  if (showHere && hereLi) {
+    const box = $('#drawer .dbody');
+    box.scrollTop = Math.max(0, hereLi.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 3);
+  }
+}
+$('#tocQ').addEventListener('input', () => tocRender(false));
+$('#tocForm').addEventListener('submit', e => e.preventDefault());
+$('#tocGo').addEventListener('submit', e => {
+  e.preventDefault();
+  const R = S.cur && S.cur.R; if (!R) return;
+  const k = parseInt(String($('#tocPage').value).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10);
+  const u = Number.isFinite(k) ? R.pageU(k) : null;
+  if (u == null) { toast('ما لقيت هالصفحة في هالكتاب.'); return; }
+  R.scrollTo(u, 0); if (window.innerWidth <= 760) closeDrawer();
+});
 
 /* chips */
 function chipVal(sel) { const b = $(sel + ' [aria-pressed="true"]'); return b ? b.dataset.v : null; }
