@@ -2847,6 +2847,7 @@ async function clsUpload(v) {
   const { error } = await sb.from('midad_books').upsert({ id, title: v.title, format: 'epub', storage_path: path, packed: 'json', size: blob.size });
   if (error) throw error;
   if (old && old !== path) sb.storage.from(BUCKET).remove([old]).catch(() => {});
+  if (/\.epub$/i.test(v.file)) await bksIndex(id, blob, true); // so the library search finds it too
   return id;
 }
 async function classicsImport() {
@@ -3974,9 +3975,10 @@ async function bksIndex(id, blob, prune) {
     const d = JSON.parse(await blob.text()), doc = new DOMParser(), rows = [];
     (d.chapters || []).forEach((c, u) => {
       const body = doc.parseFromString(String(c.html || '').replace(/<\/(p|div|h\d|li)>/g, '\n</$1>'), 'text/html').body;
+      const pg = /\d+/.exec((body.querySelector('.pgno') || {}).textContent || ''); // an EPUB chapter: the printed page it starts on
       body.querySelectorAll('.pgno').forEach(x => x.remove());
       const t = body.textContent.replace(/[ \t]+/g, ' ').trim();
-      if (t.length > 15) rows.push({ bk: id, u, p: Array.isArray(d.pno) ? d.pno[u] : u + 1, t: t.slice(0, 60000) });
+      if (t.length > 15) rows.push({ bk: id, u, p: Array.isArray(d.pno) ? d.pno[u] : pg ? +pg[0] : u + 1, t: t.slice(0, 60000) });
     });
     for (let j = 0; j < rows.length; j += 100) { const { error } = await sb.from('midad_pages').upsert(rows.slice(j, j + 100)); if (error) throw error; }
     if (prune && rows.length) {
