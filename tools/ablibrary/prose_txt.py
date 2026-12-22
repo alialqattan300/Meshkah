@@ -51,7 +51,10 @@ def paras(text, fn=False):
             res.append(' ||| '.join(x.strip() for x in vp)); prev_end = True; continue
         if not fn and prev_end and not cur:
             if CH and CH.match(l):
-                res.append('## ' + l); prev_end = True; continue
+                if len(l) <= FULL * .6:
+                    res.append('## ' + l); prev_end = True; continue
+                w = l.split()  # a long line opens a paragraph: its first words name the chapter, the text stays whole
+                res.append('## ' + ' '.join(w[:8]) + (' …' if len(w) > 8 else ''))
             if is_sub(l, nxt):
                 res.append('### ' + l); prev_end = True; continue
         if fn and re.match(r'^(\(?[\d٠-٩]+\)?|\[\s*[\d٠-٩]+\s*\])\s*[-–]?\s', l) and cur:
