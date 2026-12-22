@@ -50,6 +50,9 @@ def paras(text, fn=False):
             if cur: res.append(' '.join(cur)); cur = []
             res.append(' ||| '.join(x.strip() for x in vp)); prev_end = True; continue
         if not fn and prev_end and not cur:
+            if CH and re.fullmatch(r'\(\s*[\d٠-٩]+\s*\)', l) and nxt is not None and CH.match(nxt):
+                raw_lines[i + 1 + raw_lines[i + 1:].index(nxt)] = l + ' ' + nxt  # section number joins its title
+                continue
             if CH and CH.match(l):
                 if len(l) <= FULL * .6:
                     res.append('## ' + l); prev_end = True; continue
