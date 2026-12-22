@@ -182,8 +182,6 @@ button { cursor: pointer; }
 .hb-more span { font-size: 12px; font-weight: 400; color: var(--muted); }
 .home-all { align-self: center; }
 @media (min-width: 761px) { .hstrip { --cw: 118px; } }
-.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 22px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; }
-.features b { color: var(--ink); font-weight: 600; display: block; }
 
 /* ---------- Sections & poetry scale ---------- */
 .cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -668,7 +666,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <header class="lib-head">
         <div class="brand">
           <h1>مشكاة</h1>
-          <p>اقرأ الكتب، ظلّل العبارات، وخلّ Claude يلخص لك ويختبرك. يرجعك لمكانك في كل كتاب.</p>
+          <p>مكتبة كتب الحديث والرجال والفقه والأدب وغيرها، تبحث في نصها كله، وتظلّل وتكتب ملاحظاتك.</p>
         </div>
         <button class="menu-btn" id="menuBtn" type="button" aria-label="القائمة والإعدادات" aria-expanded="false" aria-controls="menuPanel">
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -744,7 +742,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       </div>
 
       <p class="off-note" id="offNote" role="status" hidden></p>
-      <p class="hint" id="libNote"></p>
+      <p class="hint" id="libNote" hidden></p>
       <div class="libsearch" id="libSearchBox">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
         <input type="search" id="libQ" placeholder="ابحث عن كتاب، أو كلمة في الأحاديث والكتب" aria-label="ابحث في المكتبة">
@@ -830,12 +828,6 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <ul class="shelf" id="shelf" aria-label="الكتب"></ul>
       <section class="libtext" id="libText" hidden aria-label="في نص الكتب"></section>
 
-      <ul class="features" aria-label="المزايا">
-        <li><b>بحث مرن</b>يلقى الكلمة بالتشكيل وبدونه، مع «ال» و«و»، واسم الراوي حتى لو كتبته «ابن» أو «بن».</li>
-        <li><b>تظليل وعلامات</b>حدد أي عبارة، اختر لون، واكتب ملاحظتك عليها.</li>
-        <li><b>تلخيص</b>للعبارة المحددة، الصفحة، الفصل، أو أي نطاق صفحات.</li>
-        <li><b>اختبارات</b>اختر نوع الأسئلة وصعوبتها وعددها، وصحّح نفسك على طول.</li>
-      </ul>
     </div>
   </section>
 
@@ -4448,7 +4440,7 @@ async function loadLibrary() {
   if (error) {
     // no connection: the last list kept on this device; the books already opened here still open
     const kept = await IDB.get('text', 'lib:rows');
-    if (!kept || !kept.length) { $('#libNote').textContent = 'ما قدرت أحمّل المكتبة. تأكد من الاتصال وحدّث الصفحة.'; renderLibrary(); return; }
+    if (!kept || !kept.length) { $('#libNote').textContent = 'ما قدرت أحمّل المكتبة. تأكد من الاتصال وحدّث الصفحة.'; $('#libNote').hidden = false; renderLibrary(); return; }
     data = kept; setOffline(navigator.onLine === false || /fetch|network|load failed/i.test(String(error.message || error)));
   } else {
     setOffline(false);
@@ -4527,7 +4519,9 @@ function applyUI() {
   $('#addBtn').hidden = !add; $('#drop').hidden = !add;
   $('#mpTools').hidden = !add; // tools for whoever adds books; a reader has nothing to do there
   $('#dropHint').textContent = 'أي كتاب تضيفه يطلع لكل اللي عندهم حساب في الموقع. ملاحظات كل واحد خاصة فيه.';
-  $('#libNote').textContent = add ? '' : 'هذي مكتبة مشتركة. الكتب يضيفها صاحب المكتبة، وتظليلك وملاحظاتك خاصة فيك.';
+  // only whoever adds books needs to know the library is shared: what they add shows for everyone
+  $('#libNote').textContent = add ? 'هذي مكتبة مشتركة: أي كتاب تضيفه يطلع للكل، وتظليل كل واحد وملاحظاته خاصة فيه.' : '';
+  $('#libNote').hidden = !add;
 }
 
 /* ================= PDF -> diacritized text book ================= */
