@@ -7,6 +7,7 @@ const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert(i > 0 && j > i, a); return html.slice(i, j); };
 const api = new Function(cut('async function clnHash', '// still the original file') + cut('// the cleaned book as a JSON string', 'function cleanRender') + '\nreturn { clnHash, clnApply, clnBook };')();
 const data = JSON.parse(readFileSync(new URL('../../data/cleanup/openiti-2026-12-22.json', import.meta.url), 'utf8'));
+const data2 = JSON.parse(readFileSync(new URL('../../data/cleanup/openiti-2026-12-22b.json', import.meta.url), 'utf8'));
 let pass = 0; const t = async (name, fn) => { await fn(); pass++; console.log('ok', name); };
 
 await t('edits apply in order', async () => {
@@ -22,6 +23,27 @@ await t('a page that is not the original is left alone', async () => {
 await t('the edit list is well formed', async () => {
   assert.equal(data.books.length, 107);
   for (const b of data.books) { assert.match(b.id, /^b[0-9a-f]{24}$/); assert.equal(b.path, b.id + '.json'); assert(b.pages.length); }
+});
+await t('the second list is well formed', async () => {
+  const ids = new Set(data.books.map(b => b.id));
+  assert.equal(data2.books.length, 5);
+  for (const b of data2.books) {
+    assert.match(b.id, /^b[0-9a-f]{24}$/); assert(b.pages.length);
+    // a book of the first list goes on from its cleaned file; any other book from its original
+    assert.equal(b.path, ids.has(b.id) ? b.id + '.r2.json' : b.id + '.json');
+    assert.equal(b.out, ids.has(b.id) ? b.id + '.r3.json' : b.id + '.r2.json');
+  }
+  assert.equal(data2.reindex.length, 16);
+  for (const x of data2.reindex) { assert(ids.has(x.id), x.id); assert.equal(x.path, x.id + '.r2.json'); assert(x.title); }
+});
+// CLEAN2_CUR=<folder of the books' current files> and CLEAN2_NEW=<folder of the expected result, by out name>
+if (process.env.CLEAN2_CUR && existsSync(process.env.CLEAN2_CUR)) await t('the second list removes every leftover marker', async () => {
+  for (const b of data2.books) {
+    const out = await api.clnBook(b, readFileSync(`${process.env.CLEAN2_CUR}/${b.path}`, 'utf8'));
+    assert(out, b.id);
+    assert.doesNotMatch(out, /&amp;lt;\/?(tl[0-9٠-٩]|\/? ?لغة)/);
+    assert.deepEqual(JSON.parse(out), JSON.parse(readFileSync(`${process.env.CLEAN2_NEW}/${b.out}`, 'utf8')));
+  }
 });
 const ORIG = process.env.CLEAN_ORIG, NEW = process.env.CLEAN_NEW;
 if (ORIG && NEW && existsSync(ORIG)) await t('every book becomes exactly the cleaner output', async () => {
