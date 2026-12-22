@@ -21,7 +21,7 @@ const rpc = async (fn, args) => {
   const data = await r.json(); return r.ok ? { data } : { error: data };
 };
 const opened = [];
-const code = cut('const num = n', '\n') + '\n' + cut('const DIAC', 'function normMap') + cut('function normMap', '\n}\n') + '\n}\n'
+const code = cut('const num = n', '\n') + '\n' + cut('const AR_NOUN', '\n}\n') + '\n}\n' + cut('const DIAC', 'function normMap') + cut('function normMap', '\n}\n') + '\n}\n'
   + cut('var LT = {', '/* Home («الكل» with no search)');
 const api = new Function('el', '$', 'sb', 'S', 'hadIndex', 'hadName', 'hadNum', 'catOf', 'errText', 'hadOpen', 'openBook', 'HSR', 'hadSearchOpen', 'hadSearchRun',
   code + '\nreturn { libTextRun, libTextOn, LT };')(
