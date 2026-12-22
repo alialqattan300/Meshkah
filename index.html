@@ -116,7 +116,9 @@ button { cursor: pointer; }
 .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 .libsearch { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; color: var(--muted); }
 .libsearch:focus-within { border-color: var(--accent); }
-.libsearch input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; min-height: 44px; outline: none; color: var(--ink); }
+/* one box: the global search-field look (its own border and background) is undone for the field inside, in both themes */
+.libsearch input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-appearance: none; appearance: none;
+  padding: 10px 0; min-height: 44px; outline: none; color: var(--ink); }
 .shelf-empty { grid-column: 1 / -1; color: var(--muted); padding: 24px 4px; }
 .libtext { margin: 18px 0 8px; } .libtext h2 { font-size: 18px; margin: 18px 0 8px; } .libtext h2 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-inline-start: 6px; }
 .libtext .btn { margin-top: 2px; }
