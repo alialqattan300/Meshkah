@@ -170,6 +170,12 @@ button { cursor: pointer; }
 .hb:hover .cover { transform: translateY(-2px); }
 .hb .cover { transition: transform .15s; }
 .hb .bar { height: 4px; }
+.hb .hpos { font-size: 11.5px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
+.home-resume { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 12px 16px; border: 0; border-radius: 12px;
+  background: var(--accent); color: var(--accent-ink); text-align: start; cursor: pointer; }
+.home-resume .hr-t { font-weight: 700; font-size: 16.5px; }
+.home-resume .hr-b { font-size: 13.5px; opacity: .88; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-resume:hover { filter: brightness(1.06); }
 .hb-more { aspect-ratio: 2 / 3; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); font-weight: 600; font-size: 18px; color: var(--accent); }
 .hb-more span { font-size: 12px; font-weight: 400; color: var(--muted); }
 .home-all { align-self: center; }
@@ -1343,7 +1349,7 @@ function blankMeta(o) {
   return Object.assign({ pos: { u: 0, f: 0 }, progress: 0, bookmarks: [], highlights: [], summaries: [], quizzes: [], gone: {}, addedAt: Date.now() }, o);
 }
 function serialize(b) {
-  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes', 'gone'];
+  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'posLabel', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes', 'gone'];
   const o = {}; for (const k of keys) if (b[k] !== undefined) o[k] = b[k];
   o.updatedAt = Date.now();
   let out = JSON.parse(JSON.stringify(o));
@@ -1374,7 +1380,7 @@ function mergeState(a, b) {
     out[k] = [...m.values()].sort((x, y) => (x.at || 0) - (y.at || 0));
   }
   const r = (b.lastRead || 0) >= (a.lastRead || 0) ? b : a;
-  if (r.pos) out.pos = r.pos;
+  if (r.pos) { out.pos = r.pos; if (r.posLabel) out.posLabel = r.posLabel; else delete out.posLabel; }
   if (r.progress !== undefined) out.progress = r.progress;
   if (r.lastRead) out.lastRead = r.lastRead;
   out.gone = Object.fromEntries(Object.entries(gone).sort((x, y) => y[1] - x[1]).slice(0, 400));
@@ -1396,7 +1402,7 @@ function adopt(b, st) {
   const m = mergeState(serialize(b), st);
   for (const k of SYNC_LISTS) b[k] = m[k];
   b.gone = m.gone;
-  if (!isOpen && (m.lastRead || 0) > (b.lastRead || 0)) { b.pos = m.pos; b.progress = m.progress; b.lastRead = m.lastRead; }
+  if (!isOpen && (m.lastRead || 0) > (b.lastRead || 0)) { b.pos = m.pos; b.posLabel = m.posLabel; b.progress = m.progress; b.lastRead = m.lastRead; }
 }
 let saveChain = Promise.resolve();
 const saveTimers = new Map();
@@ -1700,25 +1706,35 @@ function libTextShow() {
 let homeGrid = false; // «اعرض كل الكتب» swaps the shelves for the full list of cards, until a section is picked
 const HOME_MAX = 24;
 const lastReadOf = b => Math.max(b.lastRead || 0, (twinOf(b) || {}).lastRead || 0);
-function homeCover(b) {
-  const tw = twinOf(b);
-  const cur = tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b;
+// the copy of a book read last: the text version or the book's own pages
+const readCopy = b => { const tw = twinOf(b); return tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b; };
+// «صفحة ٦ من ٣٩٥»: what the reader showed last; an older save without it is worked out from the place and the page count
+function readPosLabel(b) {
+  if (b.posLabel) return b.posLabel;
+  if (!b.units || !b.lastRead) return '';
+  const u = Math.min((b.pos && b.pos.u) || 0, b.units - 1);
+  return `${b.format === 'pdf' || b.id.endsWith(TSH_SUFFIX) ? 'صفحة' : 'الفصل'} ${num(u + 1)} من ${num(b.units)}`;
+}
+function homeCover(b, withPos) {
+  const cur = readCopy(b);
   const pct = Math.round((cur.progress || 0) * 100);
   const away = S.offline && !onDevice(cur);
-  return el('li', {}, el('button', { type: 'button', class: 'hb' + (away ? ' away' : ''), 'aria-label': b.title + (away ? '، يحتاج نت' : ''), title: b.title, onclick: () => openBook(cur.id) },
+  const where = withPos ? readPosLabel(cur) : '';
+  return el('li', {}, el('button', { type: 'button', class: 'hb' + (away ? ' away' : ''), 'aria-label': b.title + (where ? '، ' + where : '') + (away ? '، يحتاج نت' : ''), title: b.title, onclick: () => openBook(cur.id) },
     bookCover(b),
-    cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null));
+    cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null,
+    where ? el('span', { class: 'hpos', 'aria-hidden': 'true', text: where }) : null));
 }
 // Each section title on the home page has its own Arabic font (the rest keep the display font).
 const CAT_FONT = { 'القرآن الكريم': 'Amiri Quran', 'عقائد': 'El Messiri', 'فقه': 'Scheherazade New', 'أصول الفقه': 'Lateef',
   'روايات': 'Mirza', 'أدعية وزيارات': 'Aref Ruqaa', 'أخلاق': 'Harmattan', 'رجال': 'Kufam', 'سيرة': 'Markazi Text', 'تاريخ': 'Rakkas',
   'فلسفة ومنطق': 'Alkalami', 'لغة عربية': 'Katibeh', 'أدب': 'Marhey', 'شعر': 'Lalezar' };
-function homeRow(title, list, total, onAll) {
+function homeRow(title, list, total, onAll, withPos) {
   const more = onAll && total > list.length;
   return el('section', { class: 'hrow', 'aria-label': title },
     el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
       onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
-    el('ul', { class: 'hstrip' }, list.map(homeCover),
+    el('ul', { class: 'hstrip' }, list.map(b => homeCover(b, withPos)),
       more ? el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' }))) : null));
 }
 function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
@@ -1732,7 +1748,13 @@ function renderHome(all) {
     box.append(here.length ? homeRow('على جهازك', here) : el('p', { class: 'hint', text: 'ما فيه كتب على هالجهاز للحين. أي كتاب تفتحه وفيه نت ينحفظ هني وتقدر تقراه بدون نت.' }));
   }
   const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
-  if (recent.length) box.append(homeRow('كمّل القراءة', recent));
+  if (recent.length) {
+    const last = readCopy(recent[0]), where = readPosLabel(last);
+    box.prepend(el('button', { type: 'button', class: 'home-resume', onclick: () => openBook(last.id) },
+      el('span', { class: 'hr-t', text: 'كمّل من حيث وقفت' }),
+      el('span', { class: 'hr-b', text: recent[0].title + (where ? ' · ' + where : '') })));
+    box.append(homeRow('كمّل القراءة', recent, 0, null, true));
+  }
   for (const c of CATS) {
     const list = all.filter(b => catOf(b) === c).sort(byAlpha);
     if (list.length) box.append(homeRow(c, list.slice(0, HOME_MAX), list.length, () => homeOpen(c)));
@@ -5186,7 +5208,7 @@ function savePos(now) {
   const pos = c.R.current();
   const old = c.b.pos || { u: -1, f: 0 };
   if (pos.u === old.u && Math.abs(pos.f - old.f) < 0.02 && !now) return;
-  c.b.pos = pos; c.b.progress = +c.R.progress().toFixed(4); c.b.lastRead = Date.now();
+  c.b.pos = pos; c.b.progress = +c.R.progress().toFixed(4); c.b.lastRead = Date.now(); c.b.posLabel = c.R.posLabel();
   persist(c.b, now);
 }
 function updatePos() {
