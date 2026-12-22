@@ -118,6 +118,8 @@ button { cursor: pointer; }
 .libsearch:focus-within { border-color: var(--accent); }
 .libsearch input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; min-height: 44px; outline: none; color: var(--ink); }
 .shelf-empty { grid-column: 1 / -1; color: var(--muted); padding: 24px 4px; }
+.libtext { margin: 18px 0 8px; } .libtext h2 { font-size: 18px; margin: 18px 0 8px; } .libtext h2 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-inline-start: 6px; }
+.libtext .btn { margin-top: 2px; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; list-style: none; margin: 0; padding: 0; }
 .book { display: grid; grid-template-columns: 54px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
 .book:has(.cover) { grid-template-columns: 76px 1fr; }
@@ -725,7 +727,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <p class="hint" id="libNote"></p>
       <div class="libsearch" id="libSearchBox">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-        <input type="search" id="libQ" placeholder="ابحث عن كتاب بالاسم" aria-label="ابحث عن كتاب">
+        <input type="search" id="libQ" placeholder="ابحث عن كتاب، أو كلمة في الأحاديث والكتب" aria-label="ابحث في المكتبة">
         <span class="status" id="libCount"></span>
       </div>
       <div class="cats back" id="catBar" hidden></div>
@@ -806,6 +808,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       </section>
       <div class="home" id="home" hidden></div>
       <ul class="shelf" id="shelf" aria-label="الكتب"></ul>
+      <section class="libtext" id="libText" hidden aria-label="في نص الكتب"></section>
 
       <ul class="features" aria-label="المزايا">
         <li><b>بحث مرن</b>يلقى الكلمة بالتشكيل وبدونه، مع «ال» و«و»، واسم الراوي حتى لو كتبته «ابن» أو «بن».</li>
@@ -1575,9 +1578,95 @@ function renderLibrary() {
   if (home) { renderHome(all); return; }
   for (const b of books) shelf.append(bookCard(b));
   if (!all.length) shelf.append(el('li', { class: 'shelf-empty', text: !libLoaded ? 'يحمّل المكتبة…' : canAdd() ? 'المكتبة فاضية. اضغط «أضف كتاب».' : 'ما فيه كتب للحين. أول ما يضيف صاحب المكتبة كتاب بيطلع لك هني.' }));
-  else if (!books.length) shelf.append(el('li', { class: 'shelf-empty', text: q ? `ما لقيت كتاب اسمه «${q}»${catSel === 'all' ? '' : ' في هالقسم'}.` : catSel === 'شعر' ? 'ما فيه كتب شعر للحين. تقدر تستخدم ميزان الشعر فوق.' : catSel === 'رجال' ? 'ما فيه كتب رجال في مكتبتك للحين. تقدر تبحث عن أي راوٍ في «راوي» فوق.' : 'ما فيه كتب في هالقسم للحين.' }));
+  else if (!books.length) shelf.append(el('li', { class: 'shelf-empty', text: q ? `ما لقيت كتاب اسمه «${q}»${catSel === 'all' ? '' : ' في هالقسم'}.${libTextOn(q) ? ' تحت نتايج من نص الأحاديث والكتب.' : ''}` : catSel === 'شعر' ? 'ما فيه كتب شعر للحين. تقدر تستخدم ميزان الشعر فوق.' : catSel === 'رجال' ? 'ما فيه كتب رجال في مكتبتك للحين. تقدر تبحث عن أي راوٍ في «راوي» فوق.' : 'ما فيه كتب في هالقسم للحين.' }));
 }
 $('#libQ').addEventListener('input', debounce(renderLibrary, 120));
+$('#libQ').addEventListener('input', debounce(() => libTextRun($('#libQ').value), 450));
+/* ---- مربع البحث فوق يدوّر بعد في نص المكتبة: الأحاديث (midad_hadith_search) والصفحات (midad_pages_find).
+   أسماء الكتب تطلع أول (renderLibrary)، وتحتها هالقسم. */
+var LT = { q: '', seq: 0, had: null, hadTotal: 0, hadMode: 'phrase', pages: [], pagesTotal: 0, nb: 0, part: false, busy: false, err: '', pagesErr: '' };
+const LT_HAD = 5, LT_PAGES = 5;
+const ltWords = q => norm(q).split(' ').filter(w => w.length > 1);
+// يدوّر في النص لما يكون فيه حرفين بكلمة وحدة على الأقل، وثلاث حروف لو كلمة وحدة
+const libTextOn = q => { const w = ltWords(q); return !!w.length && (w.length > 1 || w[0].length > 2); };
+async function libTextRun(raw) {
+  const q = String(raw || '').trim(), box = $('#libText'), seq = ++LT.seq;
+  if (!libTextOn(q)) { LT.q = ''; box.hidden = true; box.textContent = ''; return; }
+  if (S.offline) { LT.q = q; box.hidden = false; box.textContent = ''; box.append(el('p', { class: 'hint', text: 'البحث في نص الأحاديث والكتب يحتاج نت.' })); return; }
+  Object.assign(LT, { q, had: null, hadTotal: 0, pages: [], pagesTotal: 0, nb: 0, part: false, busy: true, err: '', pagesErr: '' });
+  libTextShow();
+  const words = ltWords(q);
+  try { await hadIndex(); } catch { /* the book names fall back to their keys */ }
+  const hadQ = async mode => {
+    const { data, error } = await sb.rpc('midad_hadith_search', { q: words.join(' '), books: null, mode, lim: LT_HAD, off: 0 });
+    if (error) throw error; return data || [];
+  };
+  // the pages search takes two words or more: one common word matches too many pages and runs out of time
+  const pagesQ = words.length > 1 ? sb.rpc('midad_pages_find', { phrases: [words.join(' ')], books: null, lim: LT_PAGES, off: 0 }) : null;
+  try {
+    let mode = 'phrase', had = await hadQ(mode);
+    if (!had.length && words.length > 1) { mode = 'all'; had = await hadQ(mode); }
+    if (seq === LT.seq) Object.assign(LT, { had, hadMode: mode, hadTotal: had.length ? Number(had[0].total) : 0 });
+  } catch (e) { if (seq === LT.seq) { LT.err = errText(e); LT.had = LT.had || []; } }
+  if (pagesQ) {
+    try {
+      const { data: pages, error } = await pagesQ; if (error) throw error;
+      if (seq === LT.seq) {
+        LT.pages = pages || [];
+        if (LT.pages.length) Object.assign(LT, { pagesTotal: Number(LT.pages[0].total), nb: Number(LT.pages[0].nb), part: !!LT.pages[0].part });
+      }
+    } catch (e) { if (seq === LT.seq) LT.pagesErr = /timeout|57014/.test(JSON.stringify(e)) ? 'البحث في الصفحات طوّل. جرّب عبارة أطول أو أوضح.' : errText(e); }
+  }
+  if (seq === LT.seq) { LT.busy = false; libTextShow(); }
+}
+async function libTextMore() {
+  const seq = LT.seq, words = ltWords(LT.q); LT.busy = true; libTextShow();
+  try {
+    const { data, error } = await sb.rpc('midad_pages_find', { phrases: [words.join(' ')], books: null, lim: 20, off: LT.pages.length });
+    if (error) throw error;
+    if (seq === LT.seq) LT.pages = LT.pages.concat(data || []);
+  } catch (e) { if (seq === LT.seq) LT.pagesErr = errText(e); }
+  finally { if (seq === LT.seq) { LT.busy = false; libTextShow(); } }
+}
+function libTextShow() {
+  const box = $('#libText'); box.textContent = ''; box.hidden = !LT.q;
+  if (!LT.q) return;
+  const words = ltWords(LT.q);
+  if (LT.busy && !LT.had) { box.append(el('p', { class: 'status', role: 'status', text: 'يدوّر في نص الأحاديث والكتب…' })); return; }
+  if (LT.err) box.append(el('p', { class: 'status err', role: 'status', text: LT.err }));
+  // الأحاديث
+  if (LT.had) {
+    box.append(el('h2', {}, 'في الأحاديث', LT.hadTotal ? el('small', { text: `${num(LT.hadTotal)} حديث` }) : null));
+    if (!LT.had.length) box.append(el('p', { class: 'hint', text: 'ما لقيت حديث فيه هالكلمات.' }));
+    for (const r of LT.had) {
+      const snip = el('span', { class: 's' });
+      r.snip.split(/(\s+)/).forEach(w => snip.append(words.includes(norm(w)) ? el('mark', { text: w }) : w));
+      box.append(el('button', { type: 'button', class: 'hv-src', onclick: () => hadOpen(r.id) },
+        el('span', { class: 't', text: hadName(r.b) }), el('span', { class: 'c', text: `ج${hadNum(r.v)} ص${hadNum(r.p)} ح${hadNum(r.n)}` }), snip));
+    }
+    if (LT.hadTotal > LT.had.length) box.append(el('button', { type: 'button', class: 'btn', text: `اعرض كل الأحاديث (${num(LT.hadTotal)})`,
+      onclick: () => { HSR.q = LT.q; HSR.mode = LT.hadMode; HSR.books = null; HSR.rows = []; hadSearchOpen(); hadSearchRun(0); } }));
+  }
+  // صفحات باقي الكتب
+  box.append(el('h2', {}, 'في صفحات الكتب', LT.pagesTotal ? el('small', { text: `${LT.part ? 'أكثر من ' : ''}${num(LT.pagesTotal)} صفحة في ${num(LT.nb)} كتاب` }) : null));
+  if (words.length < 2) box.append(el('p', { class: 'hint', text: 'عشان تدوّر في صفحات كل الكتب، اكتب كلمتين أو أكثر، مثل «فضل الصبر».' }));
+  else if (LT.pagesErr) box.append(el('p', { class: 'status err', role: 'status', text: LT.pagesErr }));
+  else if (!LT.pages.length && !LT.busy) box.append(el('p', { class: 'hint', text: 'ما لقيت صفحة فيها هالعبارة بنفس الترتيب.' }));
+  const rx = new RegExp(' (?:' + words.map(w => '[وفبلك]?' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(' ') + ') ');
+  for (const r of LT.pages) {
+    const b = S.books.get(r.bk); if (!b) continue;
+    const raw = String(r.t || '').replace(/\s+/g, ' '), { s, map } = normMap(raw), snip = el('span', { class: 's' });
+    const m = rx.exec(' ' + s.replace(/\s/g, ' ') + ' ');
+    const a = m ? map[Math.min(m.index, map.length - 1)] : 0, z = m ? (map[m.index + m[0].length - 2] ?? raw.length) : 0;
+    let from = Math.max(0, a - 110), to = Math.min(raw.length, (m ? z : 0) + 170);
+    if (from) from = raw.indexOf(' ', from) + 1; if (to < raw.length) to = Math.max(z, raw.lastIndexOf(' ', to));
+    snip.append((from ? '… ' : '') + raw.slice(from, a)); if (m) snip.append(el('mark', { text: raw.slice(a, z) }));
+    snip.append(raw.slice(m ? z : a, to) + (to < raw.length ? ' …' : ''));
+    box.append(el('button', { type: 'button', class: 'hv-src', onclick: () => openBook(r.bk, { u: r.u, f: 0 }) },
+      el('span', { class: 't', text: b.title }), el('span', { class: 'c', text: `ص${hadNum(r.p)}` }), catOf(b) ? el('span', { class: 'hs-bab', text: catOf(b) }) : null, snip));
+  }
+  if (LT.pages.length && LT.pages.length < LT.pagesTotal) box.append(el('button', { type: 'button', class: 'btn', disabled: LT.busy, text: LT.busy ? 'يحمّل…' : 'اعرض صفحات أكثر', onclick: libTextMore }));
+}
 /* Home («الكل» with no search): «كمّل القراءة», then a shelf of covers for every section. A cover opens the book
    where it was left: the text version if that was read last. «الكل ›» opens the section as cards. */
 let homeGrid = false; // «اعرض كل الكتب» swaps the shelves for the full list of cards, until a section is picked
@@ -5767,7 +5856,7 @@ $('#bmForm').addEventListener('submit', e => { e.preventDefault(); addBookmark($
 // «الرئيسية» and the back gesture both close the book and land on the home page: «كمّل القراءة» and the shelves
 function goHome() {
   closeReader();
-  catSel = 'all'; homeGrid = false; $('#libQ').value = '';
+  catSel = 'all'; homeGrid = false; $('#libQ').value = ''; libTextRun('');
   try { localStorage.setItem('meshkah.cat', 'all'); } catch { /* ignore */ }
   showView('lib'); $('#libView').scrollTo({ top: 0 });
 }
