@@ -162,7 +162,9 @@ button { cursor: pointer; }
 .hrow-h .n { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hrow-h .btn { margin-inline-start: auto; color: var(--accent); }
 .hstrip { display: flex; gap: 12px; overflow-x: auto; list-style: none; margin: 0; padding: 2px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; }
-.hstrip > li { flex: none; width: 104px; scroll-snap-align: start; }
+.hstrip { --cw: 104px; }
+.hstrip > li { flex: none; width: var(--cw); scroll-snap-align: start; }
+.hstrip.lazy { min-height: calc(var(--cw) * 1.5 + 24px); }
 .offline .hb.away { opacity: .4; }
 .off-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2, rgba(0,0,0,.05)); font-size: .92em; }
 .hb { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; border-radius: 7px; }
@@ -179,7 +181,7 @@ button { cursor: pointer; }
 .hb-more { aspect-ratio: 2 / 3; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); font-weight: 600; font-size: 18px; color: var(--accent); }
 .hb-more span { font-size: 12px; font-weight: 400; color: var(--muted); }
 .home-all { align-self: center; }
-@media (min-width: 761px) { .hstrip > li { width: 118px; } }
+@media (min-width: 761px) { .hstrip { --cw: 118px; } }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 22px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; }
 .features b { color: var(--ink); font-weight: 600; display: block; }
 
@@ -289,6 +291,7 @@ button { cursor: pointer; }
 .chap p.fn.flash { background: var(--accent-soft); border-radius: 6px; }
 .chap hr { border: 0; border-top: 1px solid var(--line); width: 30%; margin: 1em 0 .6em auto; }
 .chap { padding-bottom: 2.5em; margin-bottom: 2.5em; border-bottom: 1px solid var(--line); }
+.flow.lazy { overflow-anchor: none; } /* a long book keeps its place itself when a chapter comes back (mount) */
 .chap :is(h1, h2, h3) { font-family: var(--f-display); font-weight: 600; line-height: 1.5; text-wrap: balance; color: var(--accent); }
 .chap h1 { font-size: 1.6em; } .chap h2 { font-size: 1.4em; } .chap h3 { font-size: 1.2em; }
 .chap img { display: block; margin: 1em auto; height: auto; }
@@ -1729,17 +1732,30 @@ function homeCover(b, withPos) {
 const CAT_FONT = { 'القرآن الكريم': 'Amiri Quran', 'عقائد': 'El Messiri', 'فقه': 'Scheherazade New', 'أصول الفقه': 'Lateef',
   'روايات': 'Mirza', 'أدعية وزيارات': 'Aref Ruqaa', 'أخلاق': 'Harmattan', 'رجال': 'Kufam', 'سيرة': 'Markazi Text', 'تاريخ': 'Rakkas',
   'فلسفة ومنطق': 'Alkalami', 'لغة عربية': 'Katibeh', 'أدب': 'Marhey', 'شعر': 'Lalezar' };
+// A row gets its covers only when it comes near the screen: the home page has hundreds of books, and a phone
+// slows down drawing them all at once. Until then the row is an empty strip of the same height.
+let homeIO = null;
+function homeLazy(ul, items) {
+  const fill = () => { ul.classList.remove('lazy'); ul.append(...items()); };
+  if (!homeIO) { fill(); return ul; }
+  ul.classList.add('lazy'); ul._fill = fill; homeIO.observe(ul);
+  return ul;
+}
 function homeRow(title, list, total, onAll, withPos) {
   const more = onAll && total > list.length;
   return el('section', { class: 'hrow', 'aria-label': title },
     el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
       onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
-    el('ul', { class: 'hstrip' }, list.map(b => homeCover(b, withPos)),
-      more ? el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' }))) : null));
+    homeLazy(el('ul', { class: 'hstrip' }), () => [...list.map(b => homeCover(b, withPos)),
+      ...(more ? [el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' })))] : [])]));
 }
 function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
 function renderHome(all) {
   const box = $('#home'); box.textContent = '';
+  if (homeIO) homeIO.disconnect();
+  homeIO = window.IntersectionObserver ? new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting && e.target._fill) { homeIO.unobserve(e.target); const f = e.target._fill; e.target._fill = null; f(); }
+  }, { root: $('#libView'), rootMargin: '400px 0px 900px 0px' }) : null;
   box.append(el('div', { class: 'home-tools' },
     el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('شعر') }, 'ميزان الشعر'),
     el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('رجال') }, 'راوي')));
@@ -4714,14 +4730,14 @@ function markFootnotes(sec, u) {
   }
 }
 // the isnad of every hadith on the pages of الكافي، الفقيه، التهذيب، الاستبصار، الوسائل، المستدرك والبحار, in bold
-async function boldSanads(b, secs, texts) {
+async function boldSanads(b, nodeOf, texts) {
   const bv = hadBookOf(b); if (!bv) return;
   let d;
   try { await hadIndex(); d = await hadVol(bv[0], bv[1]); } catch { return; }
   const byU = new Map();
   for (const h of d.h) if (h.s > 0 && h.u >= 0) { if (!byU.has(h.u)) byU.set(h.u, []); byU.get(h.u).push(h); }
   for (const [u, hs] of byU) {
-    const sec = secs[u]; if (!sec || !sec.isConnected) continue;
+    const sec = nodeOf(u); if (!sec) continue; // the section, or the holder of a parked one
     // the page with every run of spaces as one space, and where each of its letters was
     const T = texts[u] || ''; let c = '', at = [];
     for (let i = 0; i < T.length; i++) { if (/\s/.test(T[i])) { if (c && c[c.length - 1] !== ' ') { c += ' '; at.push(i); } } else { c += T[i]; at.push(i); } }
@@ -4740,7 +4756,7 @@ function ChapterReader(book, scroller, b) {
     const s = el('section', { class: 'chap', 'data-u': i });
     if (c.node) s.append(c.node); else s.innerHTML = c.html;
     markFootnotes(s, i);
-    flow.append(s); return s;
+    return s;
   });
   flow.addEventListener('click', e => {
     const m = e.target.closest('.fnm'); if (!m || !getSelection().isCollapsed) return;
@@ -4753,21 +4769,65 @@ function ChapterReader(book, scroller, b) {
   const lens = texts.map(t => t.length);
   const total = lens.reduce((a, c) => a + c, 0) || 1;
   const titles = book.chapters.map((c, i) => c.title || `الفصل ${num(i + 1)}`);
+  /* A long book keeps the full text only in the chapters near the screen. A chapter far away is «parked»: its content
+     moves to a detached holder and the empty section keeps its height, so the scroll position and the page numbers
+     stay the same. Highlights, bold isnads and the فهرس work on the holder too; anything that shows a chapter mounts it first.
+     A chapter never seen yet gets a height worked out from its length (in em, so it follows the font size). */
+  const parked = new Map(), lazy = secs.length > 30 && !!window.IntersectionObserver;
+  const node = u => parked.get(u) || secs[u];
+  const guess = u => `calc(${lens[u]} * var(--chk, .05em) + 3em)`;
+  let calibrated = false;
+  function mount(u) {
+    const h = parked.get(u); if (!h) return;
+    const s = secs[u], before = s.offsetHeight, above = s.isConnected && s.offsetTop + before <= scroller.scrollTop;
+    s.append(...h.childNodes); parked.delete(u);
+    s.classList.remove('parked'); s.style.height = '';
+    if (above) scroller.scrollTop += s.offsetHeight - before;
+  }
+  function park(u, h = s => s.offsetHeight + 'px') {
+    const s = secs[u]; if (parked.has(u)) return;
+    const sel = getSelection();
+    if (sel.rangeCount && !sel.isCollapsed && s.contains(sel.getRangeAt(0).commonAncestorContainer)) return; // the reader is selecting here
+    if (s.querySelector('mark.flash, .flash, .tocflash')) return;
+    const height = h(s); if (height === '0px') return;
+    const box = document.createElement('div'); box.append(...s.childNodes);
+    s.style.height = height; s.classList.add('parked'); parked.set(u, box);
+  }
+  // how tall a letter of text is, from the first long chapter shown; it fixes the guessed heights before the place is set
+  function calibrate(u) {
+    if (calibrated || !lazy) return;
+    const s = secs[u]; if (lens[u] < 600 || !s.offsetHeight) return;
+    const fs = parseFloat(getComputedStyle(s).fontSize) || 16, pad = parseFloat(getComputedStyle(s).paddingBottom) || 0;
+    flow.style.setProperty('--chk', Math.max(.01, Math.min(.2, (s.offsetHeight - pad) / fs / lens[u])).toFixed(4) + 'em');
+    calibrated = true;
+  }
+  if (lazy) { flow.classList.add('lazy'); secs.forEach((s, u) => park(u, () => guess(u))); }
+  flow.append(...secs);
+  const io = lazy ? new IntersectionObserver(es => {
+    for (const e of es) { const u = +e.target.dataset.u; if (e.isIntersecting) mount(u); else park(u); }
+  }, { root: scroller, rootMargin: '1600px 0px' }) : null;
+  if (io) secs.forEach(s => io.observe(s));
   const R = {
     kind: 'chap', units: secs.length, unitWord: 'فصل',
     label: u => titles[u] ? `${titles[u]}` : `الفصل ${num(u + 1)}`,
     short: u => /^صفحة /.test(titles[u] || '') ? titles[u] : `الفصل ${num(u + 1)}`,
     getText: async u => texts[u] || '',
     current: () => locate(scroller, secs),
-    scrollTo(u, f = 0) { const s = secs[u]; if (s) scroller.scrollTop = Math.max(0, s.offsetTop + f * s.offsetHeight - 20); },
+    scrollTo(u, f = 0) {
+      const s = secs[u]; if (!s) return;
+      // the guessed heights are fixed here, before the place is set, so they never move the page later
+      for (let k = u; k < Math.min(secs.length, u + 8) && !calibrated; k++) { mount(k); calibrate(k); }
+      mount(u);
+      scroller.scrollTop = Math.max(0, s.offsetTop + f * s.offsetHeight - 20);
+    },
     progress() { const { u, f } = this.current(); let c = 0; for (let i = 0; i < u; i++) c += lens[i]; c += f * lens[u]; return Math.min(1, c / total); },
     posLabel() { const { u } = this.current(); return `${this.short(u)} من ${num(secs.length)}`; },
     drawHighlights(only) {
       const list = only == null ? secs.map((_, i) => i) : [only];
       for (const u of list) {
-        unwrap(secs[u], 'mark.hl');
+        const n = node(u); unwrap(n, 'mark.hl');
         for (const h of b.highlights.filter(h => h.u === u).sort((x, y) => x.start - y.start))
-          wrapOffsets(secs[u], h.start, h.end, () => el('mark', { class: 'hl c' + h.color, 'data-id': h.id }));
+          wrapOffsets(n, h.start, h.end, () => el('mark', { class: 'hl c' + h.color, 'data-id': h.id }));
       }
     },
     unitOf(node) { const s = (node.nodeType === 1 ? node : node.parentElement)?.closest('.chap'); return s ? +s.dataset.u : null; },
@@ -4781,6 +4841,7 @@ function ChapterReader(book, scroller, b) {
     },
     jump(u, a, z) {
       const s = secs[u]; if (!s) return;
+      mount(u);
       const ms = wrapOffsets(s, a, z, () => el('mark', { class: 'flash' }));
       if (ms[0]) { scroller.scrollTop = Math.max(0, ms[0].getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 3); }
       else this.scrollTo(u, 0);
@@ -4792,25 +4853,34 @@ function ChapterReader(book, scroller, b) {
     toc() {
       const out = [];
       secs.forEach((s, u) => {
-        const hs = [...s.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(h => !h.classList.contains('pgno') && h.textContent.trim());
+        const hs = [...node(u).querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(h => !h.classList.contains('pgno') && h.textContent.trim());
         if (hs.length) hs.forEach(h => out.push({ u, t: h.textContent, lv: +h.tagName[1], node: h }));
         else if (book.chapters[u].title && !/^صفحة /.test(titles[u])) out.push({ u, t: titles[u], lv: 1, node: s });
       });
       return out;
     },
-    tocTop(e) { return e.node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop; },
+    tocTop(e) {
+      if (!e.node.isConnected) return secs[e.u].offsetTop; // a parked chapter: its heading is not on the page
+      return e.node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    },
     goToc(e) {
+      mount(e.u);
       scroller.scrollTop = Math.max(0, this.tocTop(e) - 12);
       e.node.classList.add('tocflash'); setTimeout(() => e.node.classList.remove('tocflash'), 1800);
     },
     paged: titles.some(t => /^صفحة /.test(t)),
     pageU(n) { const i = titles.indexOf(`صفحة ${num(n)}`); return i < 0 ? null : i; },
-    setFont() { document.documentElement.style.setProperty('--fs', S.fs); },
-    destroy() { book.revoke && book.revoke(); },
+    setFont() {
+      document.documentElement.style.setProperty('--fs', S.fs);
+      // parked chapters measured at the old size go back to a guess that follows the font
+      for (const u of parked.keys()) secs[u].style.height = guess(u);
+      calibrated = false; // measured again at the next scrollTo, which setSize does right after
+    },
+    destroy() { io && io.disconnect(); book.revoke && book.revoke(); },
   };
   R.setFont();
   R.drawHighlights();
-  setTimeout(() => boldSanads(b, secs, texts).catch(e => console.warn(e)), 400);
+  setTimeout(() => boldSanads(b, u => secs[u] && secs[u].isConnected ? node(u) : null, texts).catch(e => console.warn(e)), 400);
   flow.addEventListener('click', e => {
     const m = e.target.closest('mark.hl');
     if (m && getSelection().isCollapsed) openDrawer('notes', m.dataset.id);
