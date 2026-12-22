@@ -119,6 +119,14 @@ button { cursor: pointer; }
 /* one box: the global search-field look (its own border and background) is undone for the field inside, in both themes */
 .libsearch input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-appearance: none; appearance: none;
   padding: 10px 0; min-height: 44px; outline: none; color: var(--ink); }
+.qhist { margin: 8px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.qhist .qh-t { font-size: 13px; color: var(--muted); margin-inline-end: 2px; }
+.qhist .qh { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); max-width: 100%; }
+.qhist .qh > button { border: 0; background: none; color: inherit; font: inherit; }
+.qhist .qh-go { padding: 6px 4px 6px 0; padding-inline-start: 12px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60vw; }
+.qhist .qh-x { width: 30px; height: 30px; display: grid; place-items: center; color: var(--muted); font-size: 16px; line-height: 1; border-radius: 50%; }
+.qhist .qh-x:hover { color: var(--ink); background: var(--accent-soft); }
+.qhist .qh-all { margin-inline-start: auto; }
 .shelf-empty { grid-column: 1 / -1; color: var(--muted); padding: 24px 4px; }
 .libtext { margin: 18px 0 8px; } .libtext h2 { font-size: 18px; margin: 18px 0 8px; } .libtext h2 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-inline-start: 6px; }
 .libtext .btn { margin-top: 2px; }
@@ -174,6 +182,10 @@ button { cursor: pointer; }
 .hb:hover .cover { transform: translateY(-2px); }
 .hb .cover { transition: transform .15s; }
 .hb .bar { height: 4px; }
+.hstrip > li { position: relative; }
+.hb-x { position: absolute; top: 4px; inset-inline-end: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgb(0 0 0 / .55); color: #fff; font-size: 15px; line-height: 1; z-index: 1; }
+.hb-x:hover { background: rgb(0 0 0 / .75); }
 .hb .hpos { font-size: 11.5px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-resume { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 12px 16px; border: 0; border-radius: 12px;
   background: var(--accent); color: var(--accent-ink); text-align: start; cursor: pointer; }
@@ -391,6 +403,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .explain { font-size: 13.5px; color: var(--muted); margin: 0; }
 .score { position: sticky; bottom: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+#toast .t-act { margin-inline-start: 12px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; padding: 0; }
 #toast { position: fixed; z-index: 50; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
 
 .rnav { display: none; }
@@ -745,6 +758,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
               <button type="button" id="setFsUp" aria-label="كبّر الخط">+</button>
             </div>
           </div>
+          <div class="mp-set">
+            <span>كلمات البحث السابقة</span>
+            <button type="button" class="btn small" id="setHistClear">امسحها</button>
+          </div>
         </section>
       </aside>
 
@@ -757,9 +774,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <p class="hint" id="libNote" hidden></p>
       <div class="libsearch" id="libSearchBox">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-        <input type="search" id="libQ" placeholder="ابحث عن كتاب، أو كلمة في الأحاديث والكتب" aria-label="ابحث في المكتبة">
+        <input type="search" id="libQ" placeholder="ابحث عن كتاب، أو كلمة في الأحاديث والكتب" aria-label="ابحث في المكتبة" autocomplete="off">
         <span class="status" id="libCount"></span>
       </div>
+      <div class="qhist" id="libHist" hidden></div>
       <div class="cats back" id="catBar" hidden></div>
       <div class="cat-tools" id="catTools" hidden></div>
       <section class="poetry" id="poetry" hidden aria-labelledby="poetryH">
@@ -767,7 +785,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <h2 id="verseH">ابحث عن بيت</h2>
           <p class="hint">اكتب البيت أو أي جزء منه، من الصدر أو العجز أو بينهم، ويطلع لك الكتاب والصفحة والبيت. يدوّر في الدواوين أول وبعدين في باقي كتب المكتبة. ما يفرق معه التشكيل ولا الهمزات، ويتحمل كلمة غلط أو ناقصة، ويقرا چ وگ بالشعبي مثل ك وق.</p>
           <form class="row" id="verseForm">
-            <input type="search" id="verseQ" dir="rtl" placeholder="مثلاً: خيار إذا عدوا وثامنهم كلب" aria-label="البيت أو جزء منه">
+            <input type="search" id="verseQ" dir="rtl" autocomplete="off" placeholder="مثلاً: خيار إذا عدوا وثامنهم كلب" aria-label="البيت أو جزء منه">
             <button class="btn primary" type="submit">دوّر</button>
           </form>
           <p class="status" id="verseStatus" role="status"></p>
@@ -799,7 +817,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <details class="folk" id="folkRef">
           <summary>أوزان الشعر الشعبي الحسيني: التفعيلات والتقطيع</summary>
           <div class="folk-tools">
-            <input type="search" id="folkQ" placeholder="ابحث باسم الوزن أو بتفعيلة" aria-label="ابحث في الأوزان الشعبية">
+            <input type="search" id="folkQ" autocomplete="off" placeholder="ابحث باسم الوزن أو بتفعيلة" aria-label="ابحث في الأوزان الشعبية">
             <span class="status" id="folkCount"></span>
           </div>
           <div id="folkOut"></div>
@@ -900,7 +918,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <!-- فهرس: the book's own headings, tap one to go to it -->
           <div class="panel" data-panel="toc" hidden>
             <form class="row" id="tocForm" role="search">
-              <input type="search" id="tocQ" placeholder="اكتب كلمة من عنوان الباب" aria-label="صفّ الفهرس بكلمة" style="flex:1;min-width:0">
+              <input type="search" id="tocQ" autocomplete="off" placeholder="اكتب كلمة من عنوان الباب" aria-label="صفّ الفهرس بكلمة" style="flex:1;min-width:0">
             </form>
             <div class="status" id="tocStatus" role="status"></div>
             <ol class="toc" id="tocList"></ol>
@@ -914,9 +932,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <!-- search -->
           <div class="panel" data-panel="search">
             <form class="row" id="searchForm">
-              <input type="search" id="q" placeholder="كلمة، عبارة، أو اسم راوي" aria-label="نص البحث">
+              <input type="search" id="q" placeholder="كلمة، عبارة، أو اسم راوي" aria-label="نص البحث" autocomplete="off">
               <button class="btn primary">ابحث</button>
             </form>
+            <div class="qhist" id="qHist" hidden></div>
             <div class="field">
               <span class="lbl">طريقة البحث</span>
               <div class="chips" id="searchMode">
@@ -1034,7 +1053,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <!-- narrator: what the rijal scholars said about the selected name -->
           <div class="panel" data-panel="rawi" hidden>
             <form class="row" id="rdForm">
-              <input type="search" id="rdQ" placeholder="اسم الراوي" aria-label="اسم الراوي" style="flex:1;min-width:0">
+              <input type="search" id="rdQ" autocomplete="off" placeholder="اسم الراوي" aria-label="اسم الراوي" style="flex:1;min-width:0">
               <button class="btn primary">ابحث</button>
             </form>
             <p class="hint">حدد اسم الراوي في الكتاب واضغط «الراوي»، وتطلع لك أقوال علماء الرجال فيه.</p>
@@ -1172,8 +1191,9 @@ function relDate(t) {
   return new Date(t).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
 }
 let toastT;
-function toast(msg, ms = 3800) {
+function toast(msg, ms = 3800, act) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  if (act) t.append(el('button', { type: 'button', class: 't-act', onclick: () => { t.hidden = true; act.run(); } }, act.label));
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms);
 }
 async function copyText(text) {
@@ -1383,7 +1403,7 @@ function blankMeta(o) {
   return Object.assign({ pos: { u: 0, f: 0 }, progress: 0, bookmarks: [], highlights: [], summaries: [], quizzes: [], gone: {}, addedAt: Date.now() }, o);
 }
 function serialize(b) {
-  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'posLabel', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes', 'gone'];
+  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'posLabel', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes', 'gone', 'hide'];
   const o = {}; for (const k of keys) if (b[k] !== undefined) o[k] = b[k];
   o.updatedAt = Date.now();
   let out = JSON.parse(JSON.stringify(o));
@@ -1398,6 +1418,8 @@ function serialize(b) {
 const SYNC_LISTS = ['bookmarks', 'highlights', 'summaries', 'quizzes'];
 const itemTime = x => Math.max(x.mt || 0, x.at || 0);
 const itemKey = x => x.id || JSON.stringify(x);
+const hideOk = h => !!h && typeof h === 'object' && +h.at > 0;
+const newerHide = (x, y) => !hideOk(x) ? (hideOk(y) ? y : null) : !hideOk(y) ? x : +y.at >= +x.at ? y : x;
 function mergeState(a, b) {
   if (!a || typeof a !== 'object') return b;
   if (!b || typeof b !== 'object') return a;
@@ -1417,6 +1439,9 @@ function mergeState(a, b) {
   if (r.pos) { out.pos = r.pos; if (r.posLabel) out.posLabel = r.posLabel; else delete out.posLabel; }
   if (r.progress !== undefined) out.progress = r.progress;
   if (r.lastRead) out.lastRead = r.lastRead;
+  // «hide» = { on, at }: taken off «كمّل القراءة» (on) or put back with «تراجع» (off). The newer one wins on every device.
+  const h = newerHide(a.hide, b.hide);
+  if (h) out.hide = h; else delete out.hide;
   out.gone = Object.fromEntries(Object.entries(gone).sort((x, y) => y[1] - x[1]).slice(0, 400));
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;
@@ -1426,6 +1451,7 @@ function hasNewer(a, b) {
   const known = new Set(SYNC_LISTS.flatMap(k => (b[k] || []).map(itemKey)));
   const bGone = b.gone || {};
   if (SYNC_LISTS.some(k => (a[k] || []).some(x => x && !known.has(itemKey(x)) && !bGone[x.id]))) return true;
+  if (hideOk(a.hide) && (!hideOk(b.hide) || +a.hide.at > +b.hide.at)) return true;
   return Object.keys(a.gone || {}).some(id => !bGone[id] && known.has(id));
 }
 function forget(b, id) { (b.gone || (b.gone = {}))[id] = Date.now(); }
@@ -1436,6 +1462,7 @@ function adopt(b, st) {
   const m = mergeState(serialize(b), st);
   for (const k of SYNC_LISTS) b[k] = m[k];
   b.gone = m.gone;
+  if (m.hide) b.hide = m.hide;
   if (!isOpen && (m.lastRead || 0) > (b.lastRead || 0)) { b.pos = m.pos; b.posLabel = m.posLabel; b.progress = m.progress; b.lastRead = m.lastRead; }
 }
 let saveChain = Promise.resolve();
@@ -1651,6 +1678,45 @@ function renderLibrary() {
 }
 $('#libQ').addEventListener('input', debounce(renderLibrary, 120));
 $('#libQ').addEventListener('input', debounce(() => libTextRun($('#libQ').value), 450));
+/* ---- كلمات البحث السابقة: آخر ١٢ بحث، على هالجهاز ولكل حساب، تطلع تحت مربع البحث وهو فاضي.
+   كل كلمة لها ✕ تمسحها، و«امسح الكل» يمسحهم كلهم. البحث فوق في المكتبة والبحث داخل الكتاب يتشاركون نفس القائمة.
+   خانات البحث عليها autocomplete="off" عشان قائمة المتصفح نفسه (اللي ما نقدر نمسحها من هني) ما تطلع. */
+const QH_MAX = 12;
+const qhKey = () => 'meshkah.qhist.' + (Meta.uid || 'anon');
+function qhList() { try { const v = JSON.parse(localStorage.getItem(qhKey()) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; } }
+function qhSave(list) { try { if (list.length) localStorage.setItem(qhKey(), JSON.stringify(list)); else localStorage.removeItem(qhKey()); } catch { /* private mode */ } qhRedraw(); }
+function qhAdd(raw) {
+  const q = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (q.length < 2) return;
+  qhSave([q, ...qhList().filter(x => norm(x) !== norm(q))].slice(0, QH_MAX));
+}
+const qhRemove = q => qhSave(qhList().filter(x => x !== q));
+function qhRender(box, show, pick) {
+  const list = qhList();
+  box.textContent = '';
+  box.hidden = !show || !list.length;
+  if (box.hidden) return;
+  box.append(el('span', { class: 'qh-t', text: 'بحوثك السابقة:' }));
+  for (const q of list) box.append(el('span', { class: 'qh' },
+    el('button', { type: 'button', class: 'qh-go', title: q, onclick: () => pick(q) }, q),
+    el('button', { type: 'button', class: 'qh-x', 'aria-label': `امسح «${q}» من البحوث السابقة`, title: 'امسحها', onclick: () => qhRemove(q) }, '✕')));
+  box.append(el('button', { type: 'button', class: 'btn ghost small qh-all', onclick: () => qhSave([]) }, 'امسح الكل'));
+}
+let libHistOn = false;
+function qhRedraw() {
+  qhRender($('#libHist'), libHistOn && !$('#libQ').value.trim() && !$('#libSearchBox').hidden, q => {
+    const i = $('#libQ'); i.value = q; i.dispatchEvent(new Event('input')); qhAdd(q); i.focus();
+  });
+  qhRender($('#qHist'), !$('#q').value.trim(), q => { $('#q').value = q; runSearch(); });
+}
+// a tap on the list keeps the focus in the search box, so the list stays open under the finger
+$('#libHist').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+$('#libQ').addEventListener('focus', () => { libHistOn = true; qhRedraw(); });
+$('#libQ').addEventListener('blur', () => { libHistOn = false; setTimeout(qhRedraw, 150); });
+$('#libQ').addEventListener('input', qhRedraw);
+$('#libQ').addEventListener('change', () => qhAdd($('#libQ').value)); // Enter, or leaving the box after typing
+$('#q').addEventListener('input', qhRedraw);
+$('#setHistClear').addEventListener('click', () => { const had = qhList().length; qhSave([]); toast(had ? 'انمسحت كلمات البحث السابقة.' : 'ما فيه كلمات بحث محفوظة.'); });
 /* ---- مربع البحث فوق يدوّر بعد في نص المكتبة: الأحاديث (midad_hadith_search) والصفحات (midad_pages_find).
    أسماء الكتب تطلع أول (renderLibrary)، وتحتها هالقسم. */
 var LT = { q: '', seq: 0, had: null, hadTotal: 0, hadMode: 'phrase', pages: [], pagesTotal: 0, nb: 0, part: false, busy: false, err: '', pagesErr: '' };
@@ -1743,6 +1809,22 @@ const HOME_MAX = 24;
 const lastReadOf = b => Math.max(b.lastRead || 0, (twinOf(b) || {}).lastRead || 0);
 // the copy of a book read last: the text version or the book's own pages
 const readCopy = b => { const tw = twinOf(b); return tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b; };
+// A book taken off «كمّل القراءة» stays off until it's read again (a last read newer than the removal).
+// The book and its text version both carry the mark, so either copy keeps it off.
+function inRecent(b) {
+  const t = lastReadOf(b); if (!t) return false;
+  const h = newerHide(b.hide, (twinOf(b) || {}).hide);
+  return !(h && h.on && t <= +h.at);
+}
+function setHide(b, on) {
+  const h = { on, at: Date.now() };
+  for (const x of [b, twinOf(b)]) if (x) { x.hide = h; persist(x, true); }
+  renderLibrary();
+}
+function hideRecent(b) {
+  setHide(b, true);
+  toast(`شلت «${b.title}» من «كمّل القراءة». ملاحظاتك ومكانك محفوظين.`, 6000, { label: 'تراجع', run: () => setHide(b, false) });
+}
 // «صفحة ٦ من ٣٩٥»: what the reader showed last; an older save without it is worked out from the place and the page count
 function readPosLabel(b) {
   if (b.posLabel) return b.posLabel;
@@ -1750,7 +1832,7 @@ function readPosLabel(b) {
   const u = Math.min((b.pos && b.pos.u) || 0, b.units - 1);
   return `${b.format === 'pdf' || b.id.endsWith(TSH_SUFFIX) ? 'صفحة' : 'الفصل'} ${num(u + 1)} من ${num(b.units)}`;
 }
-function homeCover(b, withPos) {
+function homeCover(b, withPos, removable) {
   const cur = readCopy(b);
   const pct = Math.round((cur.progress || 0) * 100);
   const away = S.offline && !onDevice(cur);
@@ -1758,7 +1840,8 @@ function homeCover(b, withPos) {
   return el('li', {}, el('button', { type: 'button', class: 'hb' + (away ? ' away' : ''), 'aria-label': b.title + (where ? '، ' + where : '') + (away ? '، يحتاج نت' : ''), title: b.title, onclick: () => openBook(cur.id) },
     bookCover(b),
     cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null,
-    where ? el('span', { class: 'hpos', 'aria-hidden': 'true', text: where }) : null));
+    where ? el('span', { class: 'hpos', 'aria-hidden': 'true', text: where }) : null),
+    removable ? el('button', { type: 'button', class: 'hb-x', 'aria-label': `شيل «${b.title}» من كمّل القراءة`, title: 'شيله من كمّل القراءة', onclick: () => hideRecent(b) }, '✕') : null);
 }
 // Each section title on the home page has its own Arabic font (the rest keep the display font).
 const CAT_FONT = { 'القرآن الكريم': 'Amiri Quran', 'عقائد': 'El Messiri', 'فقه': 'Scheherazade New', 'أصول الفقه': 'Lateef',
@@ -1773,12 +1856,12 @@ function homeLazy(ul, items) {
   ul.classList.add('lazy'); ul._fill = fill; homeIO.observe(ul);
   return ul;
 }
-function homeRow(title, list, total, onAll, withPos) {
+function homeRow(title, list, total, onAll, withPos, removable) {
   const more = onAll && total > list.length;
   return el('section', { class: 'hrow', 'aria-label': title },
     el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: arCount(total, 'كتاب') }) : null,
       onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
-    homeLazy(el('ul', { class: 'hstrip' }), () => [...list.map(b => homeCover(b, withPos)),
+    homeLazy(el('ul', { class: 'hstrip' }), () => [...list.map(b => homeCover(b, withPos, removable)),
       ...(more ? [el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' })))] : [])]));
 }
 function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
@@ -1795,13 +1878,13 @@ function renderHome(all) {
     const here = all.filter(b => onDevice(b) || (twinOf(b) && onDevice(twinOf(b)))).sort((a, b) => lastReadOf(b) - lastReadOf(a));
     box.append(here.length ? homeRow('على جهازك', here) : el('p', { class: 'hint', text: 'ما فيه كتب على هالجهاز للحين. أي كتاب تفتحه وفيه نت ينحفظ هني وتقدر تقراه بدون نت.' }));
   }
-  const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
+  const recent = all.filter(inRecent).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
   if (recent.length) {
     const last = readCopy(recent[0]), where = readPosLabel(last);
     box.prepend(el('button', { type: 'button', class: 'home-resume', onclick: () => openBook(last.id) },
       el('span', { class: 'hr-t', text: 'كمّل من حيث وقفت' }),
       el('span', { class: 'hr-b', text: recent[0].title + (where ? ' · ' + where : '') })));
-    box.append(homeRow('كمّل القراءة', recent, 0, null, true));
+    box.append(homeRow('كمّل القراءة', recent, 0, null, true, true));
   }
   for (const c of CATS) {
     const list = all.filter(b => catOf(b) === c).sort(byAlpha);
@@ -5477,7 +5560,7 @@ function openDrawer(tab, focusId) {
   rToolsShow(false);
   if (tab === 'notes') refreshNotes(focusId);
   if (tab === 'toc') tocOpen();
-  if (tab === 'search') setTimeout(() => $('#q').focus({ preventScroll: true }), 50);
+  if (tab === 'search') { qhRedraw(); setTimeout(() => $('#q').focus({ preventScroll: true }), 50); }
 }
 function closeDrawer() { $('#drawer').hidden = true; rtMoreShow(false); $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
 function rToolsShow(on) { $('#rTools').hidden = !on; $('#rnTools').setAttribute('aria-expanded', String(on)); if (!on) rtMoreShow(false); }
@@ -5990,6 +6073,7 @@ async function runSearch(e) {
   const q = $('#q').value.trim(); const status = $('#searchStatus'), list = $('#results');
   status.className = 'status'; list.textContent = '';
   if (!q) { status.textContent = 'اكتب كلمة أو اسم.'; return; }
+  qhAdd(q);
   const my = ++searchGen;
   const mode = chipVal('#searchMode');
   const terms = [q];

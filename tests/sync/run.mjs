@@ -59,4 +59,24 @@ t('the page label shown on the home page goes with the reading place', () => {
   assert.equal(mergeState(a, b).posLabel, 'صفحة ٩ من ٩');
   assert.equal(mergeState(a, { pos: { u: 1 }, lastRead: 300, updatedAt: 1 }).posLabel, undefined);
 });
+t('a book taken off «كمّل القراءة» stays off on the other device', () => {
+  const a = { lastRead: 100, updatedAt: 900 };
+  const b = { lastRead: 100, hide: { on: true, at: 200 }, updatedAt: 300 };
+  assert.deepEqual(mergeState(a, b).hide, { on: true, at: 200 });
+  assert.deepEqual(mergeState(b, a).hide, { on: true, at: 200 });
+});
+t('«تراجع» (a newer put-back) wins over the removal', () => {
+  const a = { hide: { on: true, at: 200 }, updatedAt: 900 };
+  const b = { hide: { on: false, at: 250 }, updatedAt: 100 };
+  assert.deepEqual(mergeState(a, b).hide, { on: false, at: 250 });
+  assert.deepEqual(mergeState(b, a).hide, { on: false, at: 250 });
+});
+t('states without the mark merge without one', () => {
+  assert.equal('hide' in mergeState({ updatedAt: 1 }, { updatedAt: 2 }), false);
+  assert.equal('hide' in mergeState({ hide: 'junk', updatedAt: 1 }, { updatedAt: 2 }), false);
+});
+t('a removal made only on this device is noticed', () => {
+  assert.equal(hasNewer({ hide: { on: true, at: 5 }, updatedAt: 5 }, { updatedAt: 5 }), true);
+  assert.equal(hasNewer({ hide: { on: true, at: 5 } }, { hide: { on: true, at: 5 } }), false);
+});
 console.log(`\n${pass} passed`);
