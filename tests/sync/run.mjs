@@ -53,4 +53,10 @@ t('a change saved only on this device is noticed even in the same millisecond', 
   assert.equal(hasNewer({ bookmarks: [], gone: { a: 5 }, updatedAt: 5 }, cloud), true);
   assert.equal(hasNewer({ bookmarks: [{ id: 'a', at: 1 }], updatedAt: 5 }, cloud), false);
 });
+t('the page label shown on the home page goes with the reading place', () => {
+  const a = { pos: { u: 3 }, posLabel: 'صفحة ٤ من ٩', lastRead: 100, updatedAt: 500 };
+  const b = { pos: { u: 8 }, posLabel: 'صفحة ٩ من ٩', lastRead: 200, updatedAt: 50 };
+  assert.equal(mergeState(a, b).posLabel, 'صفحة ٩ من ٩');
+  assert.equal(mergeState(a, { pos: { u: 1 }, lastRead: 300, updatedAt: 1 }).posLabel, undefined);
+});
 console.log(`\n${pass} passed`);

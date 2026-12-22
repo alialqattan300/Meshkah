@@ -116,7 +116,9 @@ button { cursor: pointer; }
 .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 .libsearch { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; color: var(--muted); }
 .libsearch:focus-within { border-color: var(--accent); }
-.libsearch input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; min-height: 44px; outline: none; color: var(--ink); }
+/* one box: the global search-field look (its own border and background) is undone for the field inside, in both themes */
+.libsearch input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-appearance: none; appearance: none;
+  padding: 10px 0; min-height: 44px; outline: none; color: var(--ink); }
 .shelf-empty { grid-column: 1 / -1; color: var(--muted); padding: 24px 4px; }
 .libtext { margin: 18px 0 8px; } .libtext h2 { font-size: 18px; margin: 18px 0 8px; } .libtext h2 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-inline-start: 6px; }
 .libtext .btn { margin-top: 2px; }
@@ -126,15 +128,22 @@ button { cursor: pointer; }
 .cover { --c: #1d4a45; --gold: #ead08a; position: relative; aspect-ratio: 2 / 3; align-self: start; border-radius: 7px 3px 3px 7px; overflow: hidden; color: #f3e3b4; container-type: inline-size;
   background: linear-gradient(270deg, rgb(0 0 0 / .32) 0 5%, rgb(255 255 255 / .07) 5% 7%, transparent 7%), var(--c);
   box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 4px 10px rgb(0 0 0 / .18); --sc: color-mix(in srgb, var(--c) 52%, #000); }
-/* الحرف الأول كبير وباهت، والرسمة بلون القسم تحت، والعنوان بالرقعة */
-.cover .cl { position: absolute; top: -14cqw; left: -10cqw; font-family: "Aref Ruqaa", var(--f-display); font-weight: 700; font-size: 100cqw; line-height: 1; color: color-mix(in srgb, var(--c) 82%, #fff); pointer-events: none; }
-.cover .sc { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 56%; }
-.cover .ct { position: absolute; top: 15cqw; right: 9cqw; left: 9cqw; font-family: "Aref Ruqaa", var(--f-display); font-weight: 700; font-size: 12.5cqw; line-height: 1.3;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgb(0 0 0 / .35); }
-.cover .ca { position: absolute; top: auto; right: 9cqw; left: 9cqw; margin-top: 0; font-family: "Amiri", serif; font-size: 7.5cqw; line-height: 1.3; color: color-mix(in srgb, #fff 68%, var(--c));
+/* الحرف الأول كبير وباهت، والرسمة بلون القسم تحت، والعنوان بالرقعة كبير وواضح */
+.cover .cl { position: absolute; top: -14cqw; left: -10cqw; font-family: "Aref Ruqaa", var(--f-display); font-weight: 700; font-size: 100cqw; line-height: 1; color: color-mix(in srgb, var(--c) 88%, #fff); pointer-events: none; }
+.cover .sc { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: var(--sch, 56%); }
+.cover.flip .sc { transform: scaleX(-1); }
+.cover .ct { position: absolute; top: 15cqw; right: 9cqw; left: 9cqw; font-family: "Aref Ruqaa", var(--f-display); font-weight: 700; font-size: 15cqw; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+.cover.long .ct { font-size: 13cqw; -webkit-line-clamp: 4; }
+.cover .ca { position: absolute; top: auto; right: 9cqw; left: 9cqw; margin-top: 0; font-family: "Amiri", serif; font-size: 8cqw; line-height: 1.3; color: color-mix(in srgb, #fff 72%, var(--c));
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cover .cv { position: absolute; bottom: 4cqw; left: 0; right: 0; text-align: center; font-family: "Amiri", serif; font-size: 8cqw; color: var(--gold); white-space: nowrap; }
-.cover .cf { position: absolute; top: 4cqw; left: 6cqw; font-size: 6cqw; letter-spacing: .04em; opacity: .6; }
+.cover .cv { position: absolute; bottom: 5cqw; left: 50%; transform: translateX(-50%); padding: 1cqw 6cqw; border-radius: 99px; background: rgb(0 0 0 / .45); border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent);
+  font-family: "Amiri", serif; font-weight: 700; font-size: 11cqw; line-height: 1.35; color: var(--gold); white-space: nowrap; }
+/* زخرفة كل كتاب: إطار، أو شريط فوق، أو نقشة خفيفة */
+.cover.o1::before { content: ""; position: absolute; inset: 5cqw 9cqw 5cqw 5cqw; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 2px; pointer-events: none; }
+.cover.o2::before { content: ""; position: absolute; top: 6cqw; right: 9cqw; left: 6cqw; height: 2.2cqw; border-block: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); pointer-events: none; }
+.cover.o3::before { content: ""; position: absolute; inset: 0 7% 0 0; pointer-events: none; opacity: .09;
+  background: repeating-linear-gradient(45deg, var(--gold) 0 1px, transparent 1px 9cqw), repeating-linear-gradient(-45deg, var(--gold) 0 1px, transparent 1px 9cqw); }
 .spine { border-radius: 6px 3px 3px 6px; background: var(--accent); color: var(--accent-ink); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; min-height: 82px; position: relative; overflow: hidden; }
 .spine::before { content: ""; position: absolute; inset: 10px 8px auto; height: 2px; background: currentColor; opacity: .5; box-shadow: 0 6px 0 currentColor; }
 .spine[data-fmt="epub"] { background: #6a4c93; color: #fff; }
@@ -155,7 +164,9 @@ button { cursor: pointer; }
 .hrow-h .n { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hrow-h .btn { margin-inline-start: auto; color: var(--accent); }
 .hstrip { display: flex; gap: 12px; overflow-x: auto; list-style: none; margin: 0; padding: 2px 2px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; }
-.hstrip > li { flex: none; width: 104px; scroll-snap-align: start; }
+.hstrip { --cw: 104px; }
+.hstrip > li { flex: none; width: var(--cw); scroll-snap-align: start; }
+.hstrip.lazy { min-height: calc(var(--cw) * 1.5 + 24px); }
 .offline .hb.away { opacity: .4; }
 .off-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2, rgba(0,0,0,.05)); font-size: .92em; }
 .hb { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; border-radius: 7px; }
@@ -163,12 +174,16 @@ button { cursor: pointer; }
 .hb:hover .cover { transform: translateY(-2px); }
 .hb .cover { transition: transform .15s; }
 .hb .bar { height: 4px; }
+.hb .hpos { font-size: 11.5px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
+.home-resume { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 12px 16px; border: 0; border-radius: 12px;
+  background: var(--accent); color: var(--accent-ink); text-align: start; cursor: pointer; }
+.home-resume .hr-t { font-weight: 700; font-size: 16.5px; }
+.home-resume .hr-b { font-size: 13.5px; opacity: .88; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-resume:hover { filter: brightness(1.06); }
 .hb-more { aspect-ratio: 2 / 3; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); font-weight: 600; font-size: 18px; color: var(--accent); }
 .hb-more span { font-size: 12px; font-weight: 400; color: var(--muted); }
 .home-all { align-self: center; }
-@media (min-width: 761px) { .hstrip > li { width: 118px; } }
-.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 22px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; }
-.features b { color: var(--ink); font-weight: 600; display: block; }
+@media (min-width: 761px) { .hstrip { --cw: 118px; } }
 
 /* ---------- Sections & poetry scale ---------- */
 .cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -240,7 +255,14 @@ button { cursor: pointer; }
 .rtitle { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .rtitle h2 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rpos { font-size: 12.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rtools { display: flex; gap: 6px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.rtools { display: flex; gap: 6px; max-width: 100%; }
+/* «أدوات» on a computer: the same tools as the phone's sheet, in a small menu under the button */
+.rt-more { position: relative; }
+.rt-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 30; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 230px;
+  padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / .18); }
+.rt-menu .btn { width: 100%; justify-content: center; }
+.rt-menu .rt-wide, .rt-menu .rt-zoom { grid-column: 1 / -1; }
+.rt-menu .rt-zoom { display: flex; gap: 6px; } .rt-menu .rt-zoom .btn { flex: 1; font-size: 18px; }
 .rtools .btn { min-height: 34px; padding: 0 10px; font-size: 13.5px; }
 .rtools .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .rbody { flex: 1; min-height: 0; display: flex; position: relative; }
@@ -276,6 +298,7 @@ button { cursor: pointer; }
 .chap p.fn.flash { background: var(--accent-soft); border-radius: 6px; }
 .chap hr { border: 0; border-top: 1px solid var(--line); width: 30%; margin: 1em 0 .6em auto; }
 .chap { padding-bottom: 2.5em; margin-bottom: 2.5em; border-bottom: 1px solid var(--line); }
+.flow.lazy { overflow-anchor: none; } /* a long book keeps its place itself when a chapter comes back (mount) */
 .chap :is(h1, h2, h3) { font-family: var(--f-display); font-weight: 600; line-height: 1.5; text-wrap: balance; color: var(--accent); }
 .chap h1 { font-size: 1.6em; } .chap h2 { font-size: 1.4em; } .chap h3 { font-size: 1.2em; }
 .chap img { display: block; margin: 1em auto; height: auto; }
@@ -386,6 +409,8 @@ details.item summary { cursor: pointer; font-weight: 500; }
   #drawer { position: fixed; inset: auto 0 0 0; width: auto; height: 74%; border-inline-start: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / .18); z-index: 20; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .page .pno { display: none; }
   .flow { font-size: calc(18px * var(--fs)); }
+  /* in the reader the toast sits above the bottom bar (علامة، بحث، ملاحظاتي، أدوات), not on it */
+  body:has(#readView:not([hidden])) #toast { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 #authView { height: 100%; overflow-y: auto; display: grid; place-items: center; padding-left: var(--gut-l); padding-right: var(--gut-r); padding-block: 32px; }
@@ -399,6 +424,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .auth-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(20 40 35 / .15); }
 .auth form h2 { margin: 0; font-size: 19px; }
 .auth .steps { margin: 0; padding-inline-start: 20px; color: var(--muted); font-size: 13.5px; line-height: 1.9; }
+/* the lock on Claude's tools for a guest */
+.is-guest :is([data-open="summary"], [data-open="tashkeel"], [data-open="quiz"], [data-tab="summary"], [data-tab="tashkeel"], [data-tab="quiz"], #selbar [data-act="sum"], #selbar [data-act="tsh"], #selbar [data-act="quiz"])::after {
+  content: ""; display: inline-block; flex: none; width: .8em; height: .8em; margin-inline-start: 4px; vertical-align: -.05em; background: currentColor; opacity: .65;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .guest-box { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line, rgba(0,0,0,.1)); }
 .guest-box .hint { margin: 0; font-size: 13px; }
 .need-acct { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.45); }
@@ -648,7 +677,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <header class="lib-head">
         <div class="brand">
           <h1>مشكاة</h1>
-          <p>اقرأ الكتب، ظلّل العبارات، وخلّ Claude يلخص لك ويختبرك. يرجعك لمكانك في كل كتاب.</p>
+          <p>مكتبة كتب الحديث والرجال والفقه والأدب وغيرها، تبحث في نصها كله، وتظلّل وتكتب ملاحظاتك.</p>
         </div>
         <button class="menu-btn" id="menuBtn" type="button" aria-label="القائمة والإعدادات" aria-expanded="false" aria-controls="menuPanel">
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -724,7 +753,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       </div>
 
       <p class="off-note" id="offNote" role="status" hidden></p>
-      <p class="hint" id="libNote"></p>
+      <p class="hint" id="libNote" hidden></p>
       <div class="libsearch" id="libSearchBox">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
         <input type="search" id="libQ" placeholder="ابحث عن كتاب، أو كلمة في الأحاديث والكتب" aria-label="ابحث في المكتبة">
@@ -810,12 +839,6 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <ul class="shelf" id="shelf" aria-label="الكتب"></ul>
       <section class="libtext" id="libText" hidden aria-label="في نص الكتب"></section>
 
-      <ul class="features" aria-label="المزايا">
-        <li><b>بحث مرن</b>يلقى الكلمة بالتشكيل وبدونه، مع «ال» و«و»، واسم الراوي حتى لو كتبته «ابن» أو «بن».</li>
-        <li><b>تظليل وعلامات</b>حدد أي عبارة، اختر لون، واكتب ملاحظتك عليها.</li>
-        <li><b>تلخيص</b>للعبارة المحددة، الصفحة، الفصل، أو أي نطاق صفحات.</li>
-        <li><b>اختبارات</b>اختر نوع الأسئلة وصعوبتها وعددها، وصحّح نفسك على طول.</li>
-      </ul>
     </div>
   </section>
 
@@ -830,7 +853,6 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <span class="rpos" id="rPos"></span>
       </div>
       <div class="rtools">
-        <button class="btn" id="altView" hidden></button>
         <button class="btn" id="bmQuick" title="علامة عند مكانك الحالي">
           <svg class="icon" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
           علامة
@@ -838,11 +860,20 @@ details.item summary { cursor: pointer; font-weight: 500; }
         <button class="btn" data-open="toc">فهرس</button>
         <button class="btn" data-open="search">بحث</button>
         <button class="btn" data-open="notes">ملاحظاتي</button>
-        <button class="btn" data-open="summary">لخّص</button>
-        <button class="btn" data-open="tashkeel">تشكيل</button>
-        <button class="btn" data-open="quiz">اختبرني</button>
-        <button class="btn" id="zoomOut" aria-label="تصغير">−</button>
-        <button class="btn" id="zoomIn" aria-label="تكبير">+</button>
+        <div class="rt-more">
+          <button class="btn" id="rtMoreBtn" type="button" aria-expanded="false" aria-controls="rtMore">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>
+            أدوات
+          </button>
+          <div class="rt-menu" id="rtMore" hidden role="group" aria-label="أدوات">
+            <button class="btn" type="button" data-open="summary">لخّص</button>
+            <button class="btn" type="button" data-open="tashkeel">تشكيل</button>
+            <button class="btn" type="button" data-open="quiz">اختبرني</button>
+            <button class="btn" type="button" data-open="rawi">راوي</button>
+            <button class="btn rt-wide" type="button" id="altView" hidden></button>
+            <span class="rt-zoom"><button class="btn" type="button" id="zoomOut" aria-label="تصغير">−</button><button class="btn" type="button" id="zoomIn" aria-label="تكبير">+</button></span>
+          </div>
+        </div>
       </div>
     </header>
     <div class="rbody">
@@ -1030,6 +1061,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
     </nav>
   </section>
 
+  <span id="acctHint" hidden>تحتاج حساب</span>
   <div id="selbar" hidden role="toolbar" aria-label="أدوات النص المحدد">
     <button class="sw c1" data-c="1" aria-label="ظلّل أصفر"></button>
     <button class="sw c2" data-c="2" aria-label="ظلّل أخضر"></button>
@@ -1111,6 +1143,20 @@ function el(tag, props, ...kids) {
   return e;
 }
 const num = n => Number(n).toLocaleString('ar-EG');
+/* Counting in Arabic: «كتاب واحد، كتابان، ٣ كتب، ١١ كتاباً، ١٠٠ كتاب» (the noun follows the last two digits).
+   oblique: after a preposition or as an object the two is «كتابين» (في كتابين، لقيت حديثين). */
+const AR_NOUN = {
+  'كتاب': ['كتاب واحد', 'كتابان', 'كتابين', 'كتب', 'كتاباً', 'كتاب'],
+  'حديث': ['حديث واحد', 'حديثان', 'حديثين', 'أحاديث', 'حديثاً', 'حديث'],
+  'صفحة': ['صفحة واحدة', 'صفحتان', 'صفحتين', 'صفحات', 'صفحةً', 'صفحة'],
+};
+function arCount(n, noun, oblique) {
+  const f = AR_NOUN[noun]; n = Math.max(0, Math.round(+n || 0));
+  if (n === 1) return f[0];
+  if (n === 2) return oblique ? f[2] : f[1];
+  const r = n % 100;
+  return `${num(n)} ${r >= 3 && r <= 10 ? f[3] : r >= 11 ? f[4] : f[5]}`;
+}
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 120 }) : setTimeout(r, 16)));
@@ -1336,7 +1382,7 @@ function blankMeta(o) {
   return Object.assign({ pos: { u: 0, f: 0 }, progress: 0, bookmarks: [], highlights: [], summaries: [], quizzes: [], gone: {}, addedAt: Date.now() }, o);
 }
 function serialize(b) {
-  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes', 'gone'];
+  const keys = ['id', 'title', 'format', 'fileName', 'size', 'units', 'pos', 'posLabel', 'progress', 'lastRead', 'addedAt', 'bookmarks', 'highlights', 'summaries', 'quizzes', 'gone'];
   const o = {}; for (const k of keys) if (b[k] !== undefined) o[k] = b[k];
   o.updatedAt = Date.now();
   let out = JSON.parse(JSON.stringify(o));
@@ -1367,7 +1413,7 @@ function mergeState(a, b) {
     out[k] = [...m.values()].sort((x, y) => (x.at || 0) - (y.at || 0));
   }
   const r = (b.lastRead || 0) >= (a.lastRead || 0) ? b : a;
-  if (r.pos) out.pos = r.pos;
+  if (r.pos) { out.pos = r.pos; if (r.posLabel) out.posLabel = r.posLabel; else delete out.posLabel; }
   if (r.progress !== undefined) out.progress = r.progress;
   if (r.lastRead) out.lastRead = r.lastRead;
   out.gone = Object.fromEntries(Object.entries(gone).sort((x, y) => y[1] - x[1]).slice(0, 400));
@@ -1389,7 +1435,7 @@ function adopt(b, st) {
   const m = mergeState(serialize(b), st);
   for (const k of SYNC_LISTS) b[k] = m[k];
   b.gone = m.gone;
-  if (!isOpen && (m.lastRead || 0) > (b.lastRead || 0)) { b.pos = m.pos; b.progress = m.progress; b.lastRead = m.lastRead; }
+  if (!isOpen && (m.lastRead || 0) > (b.lastRead || 0)) { b.pos = m.pos; b.posLabel = m.posLabel; b.progress = m.progress; b.lastRead = m.lastRead; }
 }
 let saveChain = Promise.resolve();
 const saveTimers = new Map();
@@ -1534,28 +1580,49 @@ const COVER_TONES = { 'القرآن الكريم': ['#1c4f3f', '#235c49', '#1742
 // الرسمات رموز SVG في #coverArt، فكل غلاف يستعملها بدون ما ينزّل صورة.
 const COVER_SCENE = { 'القرآن الكريم': 'quran', 'عقائد': 'aqaid', 'فقه': 'fiqh', 'أصول الفقه': 'usul', 'روايات': 'hadith', 'أدعية وزيارات': 'dua',
   'أخلاق': 'akhlaq', 'رجال': 'rijal', 'سيرة': 'sira', 'تاريخ': 'tarikh', 'فلسفة ومنطق': 'falsafa', 'لغة عربية': 'lugha', 'أدب': 'adab', 'شعر': 'shir' };
+// كل كتاب له شكل من اسمه: درجة اللون تميل شوي (بدون ما تطلع من ألوان القسم)، وزخرفة، ومكان الرسمة.
+// أجزاء الكتاب الواحد لها نفس الشكل لأنه من الاسم بدون رقم الجزء، والجزء مكتوب واضح تحت.
+function coverHash(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+function shiftHex(hex, dh, dl) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, bl = (n & 255) / 255;
+  const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
+  let h = 0, l = (mx + mn) / 2; const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  if (d) h = mx === r ? ((g - bl) / d + 6) % 6 : mx === g ? (bl - r) / d + 2 : (r - g) / d + 4;
+  h = ((h * 60 + dh) % 360 + 360) % 360; l = Math.min(.42, Math.max(.12, l + dl));
+  const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [a, b2, e] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [a, b2, e].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+function coverLook(base, tones) {
+  const h = coverHash(base);
+  return {
+    c: shiftHex(tones[h % tones.length], ((h >>> 4) % 9 - 4) * 4, ((h >>> 9) % 5 - 2) * 0.025),
+    orn: (h >>> 13) % 4,          // 0 بدون، 1 إطار، 2 شريط فوق، 3 نقشة
+    flip: (h >>> 16) % 2 === 1,   // الرسمة معكوسة
+    sc: [48, 54, 60][(h >>> 18) % 3], // طول الرسمة من الغلاف
+  };
+}
 function coverLetter(t) {
   const w = norm(t).replace(/^(?:وال|ال)(?=\S{2})/, '').replace(/[^ء-ي]/g, '');
   return (w[0] || '').replace(/[أإآ]/, 'ا');
 }
-function bookCover(b, tw) {
+function bookCover(b) {
   const { base, vol } = volSplit(b);
   const cut = base.split(/\s+[-–—]\s+/);
   const title = cut[0], author = cut.length > 1 ? cut.slice(1).join(' - ') : '';
-  const tones = COVER_TONES[catOf(b)] || ['#2f3b37', '#3a4843', '#26302d'];
-  let h = 0; for (const ch of base) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const look = coverLook(base, COVER_TONES[catOf(b)] || ['#2f3b37', '#3a4843', '#26302d']);
   const scene = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   scene.setAttribute('class', 'sc'); scene.setAttribute('viewBox', '0 0 200 175'); scene.setAttribute('preserveAspectRatio', 'xMidYMax slice');
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
   use.setAttribute('href', '#sc-' + (COVER_SCENE[catOf(b)] || 'none')); scene.append(use);
-  const lines = Math.min(3, Math.ceil(title.length / 11));
-  return el('div', { class: 'cover', style: `--c:${tones[h % tones.length]}`, 'aria-hidden': 'true' },
+  const long = title.length > 26;
+  const lines = Math.min(long ? 4 : 3, Math.ceil(title.length / (long ? 11 : 9)));
+  return el('div', { class: `cover o${look.orn}${look.flip ? ' flip' : ''}${long ? ' long' : ''}`, style: `--c:${look.c};--sch:${look.sc}%`, 'aria-hidden': 'true' },
     el('span', { class: 'cl', text: coverLetter(title) }),
     scene,
     el('span', { class: 'ct', text: title }),
-    author ? el('span', { class: 'ca', style: `top:${18 + lines * 16.5}cqw`, text: author }) : null,
-    vol ? el('span', { class: 'cv', text: 'الجزء ' + num(vol) }) : null,
-    el('span', { class: 'cf', text: tw ? 'PDF+نص' : fmtLabel(b.format) }));
+    author ? el('span', { class: 'ca', style: `top:${15 + lines * (long ? 17 : 19.5)}cqw`, text: author }) : null,
+    vol ? el('span', { class: 'cv', text: 'الجزء ' + num(vol) }) : null);
 }
 function renderLibrary() {
   const shelf = $('#shelf'); shelf.textContent = '';
@@ -1636,7 +1703,7 @@ function libTextShow() {
   if (LT.err) box.append(el('p', { class: 'status err', role: 'status', text: LT.err }));
   // الأحاديث
   if (LT.had) {
-    box.append(el('h2', {}, 'في الأحاديث', LT.hadTotal ? el('small', { text: `${num(LT.hadTotal)} حديث` }) : null));
+    box.append(el('h2', {}, 'في الأحاديث', LT.hadTotal ? el('small', { text: arCount(LT.hadTotal, 'حديث') }) : null));
     if (!LT.had.length) box.append(el('p', { class: 'hint', text: 'ما لقيت حديث فيه هالكلمات.' }));
     for (const r of LT.had) {
       const snip = el('span', { class: 's' });
@@ -1648,7 +1715,7 @@ function libTextShow() {
       onclick: () => { HSR.q = LT.q; HSR.mode = LT.hadMode; HSR.books = null; HSR.rows = []; hadSearchOpen(); hadSearchRun(0); } }));
   }
   // صفحات باقي الكتب
-  box.append(el('h2', {}, 'في صفحات الكتب', LT.pagesTotal ? el('small', { text: `${LT.part ? 'أكثر من ' : ''}${num(LT.pagesTotal)} صفحة في ${num(LT.nb)} كتاب` }) : null));
+  box.append(el('h2', {}, 'في صفحات الكتب', LT.pagesTotal ? el('small', { text: `${LT.part ? 'أكثر من ' : ''}${arCount(LT.pagesTotal, 'صفحة', LT.part)} في ${arCount(LT.nb, 'كتاب', true)}` }) : null));
   if (words.length < 2) box.append(el('p', { class: 'hint', text: 'عشان تدوّر في صفحات كل الكتب، اكتب كلمتين أو أكثر، مثل «فضل الصبر».' }));
   else if (LT.pagesErr) box.append(el('p', { class: 'status err', role: 'status', text: LT.pagesErr }));
   else if (!LT.pages.length && !LT.busy) box.append(el('p', { class: 'hint', text: 'ما لقيت صفحة فيها هالعبارة بنفس الترتيب.' }));
@@ -1672,30 +1739,53 @@ function libTextShow() {
 let homeGrid = false; // «اعرض كل الكتب» swaps the shelves for the full list of cards, until a section is picked
 const HOME_MAX = 24;
 const lastReadOf = b => Math.max(b.lastRead || 0, (twinOf(b) || {}).lastRead || 0);
-function homeCover(b) {
-  const tw = twinOf(b);
-  const cur = tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b;
+// the copy of a book read last: the text version or the book's own pages
+const readCopy = b => { const tw = twinOf(b); return tw && (tw.lastRead || 0) > (b.lastRead || 0) ? tw : b; };
+// «صفحة ٦ من ٣٩٥»: what the reader showed last; an older save without it is worked out from the place and the page count
+function readPosLabel(b) {
+  if (b.posLabel) return b.posLabel;
+  if (!b.units || !b.lastRead) return '';
+  const u = Math.min((b.pos && b.pos.u) || 0, b.units - 1);
+  return `${b.format === 'pdf' || b.id.endsWith(TSH_SUFFIX) ? 'صفحة' : 'الفصل'} ${num(u + 1)} من ${num(b.units)}`;
+}
+function homeCover(b, withPos) {
+  const cur = readCopy(b);
   const pct = Math.round((cur.progress || 0) * 100);
   const away = S.offline && !onDevice(cur);
-  return el('li', {}, el('button', { type: 'button', class: 'hb' + (away ? ' away' : ''), 'aria-label': b.title + (away ? '، يحتاج نت' : ''), title: b.title, onclick: () => openBook(cur.id) },
-    bookCover(b, tw),
-    cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null));
+  const where = withPos ? readPosLabel(cur) : '';
+  return el('li', {}, el('button', { type: 'button', class: 'hb' + (away ? ' away' : ''), 'aria-label': b.title + (where ? '، ' + where : '') + (away ? '، يحتاج نت' : ''), title: b.title, onclick: () => openBook(cur.id) },
+    bookCover(b),
+    cur.lastRead ? el('span', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width:${pct}%` })) : null,
+    where ? el('span', { class: 'hpos', 'aria-hidden': 'true', text: where }) : null));
 }
 // Each section title on the home page has its own Arabic font (the rest keep the display font).
 const CAT_FONT = { 'القرآن الكريم': 'Amiri Quran', 'عقائد': 'El Messiri', 'فقه': 'Scheherazade New', 'أصول الفقه': 'Lateef',
   'روايات': 'Mirza', 'أدعية وزيارات': 'Aref Ruqaa', 'أخلاق': 'Harmattan', 'رجال': 'Kufam', 'سيرة': 'Markazi Text', 'تاريخ': 'Rakkas',
   'فلسفة ومنطق': 'Alkalami', 'لغة عربية': 'Katibeh', 'أدب': 'Marhey', 'شعر': 'Lalezar' };
-function homeRow(title, list, total, onAll) {
+// A row gets its covers only when it comes near the screen: the home page has hundreds of books, and a phone
+// slows down drawing them all at once. Until then the row is an empty strip of the same height.
+let homeIO = null;
+function homeLazy(ul, items) {
+  const fill = () => { ul.classList.remove('lazy'); ul.append(...items()); };
+  if (!homeIO) { fill(); return ul; }
+  ul.classList.add('lazy'); ul._fill = fill; homeIO.observe(ul);
+  return ul;
+}
+function homeRow(title, list, total, onAll, withPos) {
   const more = onAll && total > list.length;
   return el('section', { class: 'hrow', 'aria-label': title },
-    el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
+    el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: arCount(total, 'كتاب') }) : null,
       onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
-    el('ul', { class: 'hstrip' }, list.map(homeCover),
-      more ? el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' }))) : null));
+    homeLazy(el('ul', { class: 'hstrip' }), () => [...list.map(b => homeCover(b, withPos)),
+      ...(more ? [el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' })))] : [])]));
 }
 function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
 function renderHome(all) {
   const box = $('#home'); box.textContent = '';
+  if (homeIO) homeIO.disconnect();
+  homeIO = window.IntersectionObserver ? new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting && e.target._fill) { homeIO.unobserve(e.target); const f = e.target._fill; e.target._fill = null; f(); }
+  }, { root: $('#libView'), rootMargin: '400px 0px 900px 0px' }) : null;
   box.append(el('div', { class: 'home-tools' },
     el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('شعر') }, 'ميزان الشعر'),
     el('button', { type: 'button', class: 'btn small', onclick: () => homeOpen('رجال') }, 'راوي')));
@@ -1704,7 +1794,13 @@ function renderHome(all) {
     box.append(here.length ? homeRow('على جهازك', here) : el('p', { class: 'hint', text: 'ما فيه كتب على هالجهاز للحين. أي كتاب تفتحه وفيه نت ينحفظ هني وتقدر تقراه بدون نت.' }));
   }
   const recent = all.filter(lastReadOf).sort((a, b) => lastReadOf(b) - lastReadOf(a)).slice(0, 60);
-  if (recent.length) box.append(homeRow('كمّل القراءة', recent));
+  if (recent.length) {
+    const last = readCopy(recent[0]), where = readPosLabel(last);
+    box.prepend(el('button', { type: 'button', class: 'home-resume', onclick: () => openBook(last.id) },
+      el('span', { class: 'hr-t', text: 'كمّل من حيث وقفت' }),
+      el('span', { class: 'hr-b', text: recent[0].title + (where ? ' · ' + where : '') })));
+    box.append(homeRow('كمّل القراءة', recent, 0, null, true));
+  }
   for (const c of CATS) {
     const list = all.filter(b => catOf(b) === c).sort(byAlpha);
     if (list.length) box.append(homeRow(c, list.slice(0, HOME_MAX), list.length, () => homeOpen(c)));
@@ -1736,7 +1832,7 @@ function bookCard(b) {
         el('option', { value: '' }, 'بدون قسم'), CATS.map(c => el('option', { value: c, selected: catOf(b) === c }, c))),
     b.id !== SAMPLE_ID && canAdd() && !b.pendingUpload && el('button', { class: 'btn ghost small', onclick: () => askDelete(actions, b) }, 'احذف'));
   return el('li', {}, el('article', { class: 'book' },
-    bookCover(b, tw),
+    bookCover(b),
     el('div', { class: 'book-main' },
       el('h3', { text: b.title }),
       catOf(b) && el('span', { class: 'cat-tag', text: catOf(b) }),
@@ -2025,7 +2121,7 @@ function renderCats(all) {
     const n = count(catSel);
     bar.append(el('button', { type: 'button', class: 'btn ghost small', onclick: () => { pickCat('all'); $('#libView').scrollTo({ top: 0 }); } }, '› المكتبة'),
       el('h2', { text: catSel === 'all' ? 'كل الكتب' : catSel === 'none' ? 'بدون قسم' : catSel }),
-      n ? el('span', { class: 'n', text: `${num(n)} كتاب` }) : null);
+      n ? el('span', { class: 'n', text: arCount(n, 'كتاب') }) : null);
   }
   const tools = $('#catTools'); tools.textContent = '';
   const toSort = none.filter(b => !b.id.endsWith(TSH_SUFFIX) || !S.books.has(b.id.slice(0, -TSH_SUFFIX.length)));
@@ -3310,7 +3406,7 @@ function hadSearchShow() {
   if (HSR.mode === 'topic') return hadTopicShow(st, out);
   if (!HSR.q) { st.textContent = ''; return; }
   st.className = 'status';
-  st.textContent = HSR.total ? `لقيت ${num(HSR.total)} حديث.` : 'ما لقيت حديث فيه هالعبارة. جرّب «كل الكلمات بأي مكان»، أو كلمات أقل.';
+  st.textContent = HSR.total ? `لقيت ${arCount(HSR.total, 'حديث', true)}.` : 'ما لقيت حديث فيه هالعبارة. جرّب «كل الكلمات بأي مكان»، أو كلمات أقل.';
   const words = norm(HSR.q).split(' ').filter(Boolean);
   if (words.length === 1) { // this search is by letters, so offer the meanings of a word that has more than one
     const q = HSR.q, mode = HSR.mode;
@@ -3522,7 +3618,7 @@ function bksShow() {
   const st = $('#hsStatus'), out = $('#hsRes'); if (!st || !out || HTP.tab !== 'books' || HSR.mode !== 'topic') return;
   out.textContent = '';
   st.className = BKS.err ? 'status err' : 'status';
-  st.textContent = BKS.err || (BKS.busy && !BKS.rows.length ? 'يدوّر في باقي الكتب…' : BKS.total ? `لقيت ${BKS.part ? 'أكثر من ' : ''}${num(BKS.total)} صفحة في ${num(BKS.nb)} كتاب، والأقرب للموضوع أول.${BKS.part ? ' الموضوع واسع، فهذا جزء من النتايج. اختر قسم عشان تطلع لك باقي صفحاته.' : ''}` : 'ما لقيت الموضوع في هالكتب.');
+  st.textContent = BKS.err || (BKS.busy && !BKS.rows.length ? 'يدوّر في باقي الكتب…' : BKS.total ? `لقيت ${BKS.part ? 'أكثر من ' : ''}${arCount(BKS.total, 'صفحة', true)} في ${arCount(BKS.nb, 'كتاب', true)}، والأقرب للموضوع أول.${BKS.part ? ' الموضوع واسع، فهذا جزء من النتايج. اختر قسم عشان تطلع لك باقي صفحاته.' : ''}` : 'ما لقيت الموضوع في هالكتب.');
   out.append(el('div', { class: 'chips' }, ['', ...CATS].map(c => el('button', { type: 'button', text: c || 'كل الأقسام', 'aria-pressed': String(BKS.cat === c), onclick: () => { BKS.cat = c; bksRun(0); } }))));
   const rx = HTP.cur.rx;
   for (const r of BKS.rows) {
@@ -3657,7 +3753,7 @@ function verseShow() {
   if (!VS.q) { st.textContent = ''; return; }
   const exact = VS.rows.filter(r => r.exact).length;
   st.textContent = !VS.total ? 'ما لقيت البيت. تأكد من الكلمات، أو اكتب جزء أقصر منه.'
-    : `لقيته في ${VS.part ? 'أكثر من ' : ''}${num(VS.total)} صفحة من ${num(VS.nb)} كتاب.` + (VS.rows.length && !exact ? ' ما لقيته بنفس الكلمات بالضبط، فهذي أقرب الأبيات له.' : '');
+    : `لقيته في ${VS.part ? 'أكثر من ' : ''}${arCount(VS.total, 'صفحة', true)} من ${arCount(VS.nb, 'كتاب', true)}.` + (VS.rows.length && !exact ? ' ما لقيته بنفس الكلمات بالضبط، فهذي أقرب الأبيات له.' : '');
   const pri = new Set([...S.books.values()].filter(b => catOf(b) === 'شعر').map(b => b.id));
   let part = '';
   for (const r of VS.rows) {
@@ -4377,7 +4473,7 @@ async function loadLibrary() {
   if (error) {
     // no connection: the last list kept on this device; the books already opened here still open
     const kept = await IDB.get('text', 'lib:rows');
-    if (!kept || !kept.length) { $('#libNote').textContent = 'ما قدرت أحمّل المكتبة. تأكد من الاتصال وحدّث الصفحة.'; renderLibrary(); return; }
+    if (!kept || !kept.length) { $('#libNote').textContent = 'ما قدرت أحمّل المكتبة. تأكد من الاتصال وحدّث الصفحة.'; $('#libNote').hidden = false; renderLibrary(); return; }
     data = kept; setOffline(navigator.onLine === false || /fetch|network|load failed/i.test(String(error.message || error)));
   } else {
     setOffline(false);
@@ -4454,8 +4550,11 @@ async function loadBookFile(b) {
 function applyUI() {
   const add = canAdd();
   $('#addBtn').hidden = !add; $('#drop').hidden = !add;
+  $('#mpTools').hidden = !add; // tools for whoever adds books; a reader has nothing to do there
   $('#dropHint').textContent = 'أي كتاب تضيفه يطلع لكل اللي عندهم حساب في الموقع. ملاحظات كل واحد خاصة فيه.';
-  $('#libNote').textContent = add ? '' : 'هذي مكتبة مشتركة. الكتب يضيفها صاحب المكتبة، وتظليلك وملاحظاتك خاصة فيك.';
+  // only whoever adds books needs to know the library is shared: what they add shows for everyone
+  $('#libNote').textContent = add ? 'هذي مكتبة مشتركة: أي كتاب تضيفه يطلع للكل، وتظليل كل واحد وملاحظاته خاصة فيه.' : '';
+  $('#libNote').hidden = !add;
 }
 
 /* ================= PDF -> diacritized text book ================= */
@@ -4525,7 +4624,7 @@ async function convertAll() {
   } finally {
     convAll.running = false; renderLibrary();
     const left = pdfsToConvert().length;
-    toast(left ? `تحوّل ${num(n)} كتاب. باقي ${num(left)}، اضغط «حوّل كل الكتب» يكمل.` : 'تحوّلت كل الكتب.', 7000);
+    toast(left ? `تحوّل ${arCount(n, 'كتاب')}. باقي ${num(left)}، اضغط «حوّل كل الكتب» يكمل.` : 'تحوّلت كل الكتب.', 7000);
   }
 }
 async function convertBook(id) {
@@ -4664,14 +4763,14 @@ function markFootnotes(sec, u) {
   }
 }
 // the isnad of every hadith on the pages of الكافي، الفقيه، التهذيب، الاستبصار، الوسائل، المستدرك والبحار, in bold
-async function boldSanads(b, secs, texts) {
+async function boldSanads(b, nodeOf, texts) {
   const bv = hadBookOf(b); if (!bv) return;
   let d;
   try { await hadIndex(); d = await hadVol(bv[0], bv[1]); } catch { return; }
   const byU = new Map();
   for (const h of d.h) if (h.s > 0 && h.u >= 0) { if (!byU.has(h.u)) byU.set(h.u, []); byU.get(h.u).push(h); }
   for (const [u, hs] of byU) {
-    const sec = secs[u]; if (!sec || !sec.isConnected) continue;
+    const sec = nodeOf(u); if (!sec) continue; // the section, or the holder of a parked one
     // the page with every run of spaces as one space, and where each of its letters was
     const T = texts[u] || ''; let c = '', at = [];
     for (let i = 0; i < T.length; i++) { if (/\s/.test(T[i])) { if (c && c[c.length - 1] !== ' ') { c += ' '; at.push(i); } } else { c += T[i]; at.push(i); } }
@@ -4690,7 +4789,7 @@ function ChapterReader(book, scroller, b) {
     const s = el('section', { class: 'chap', 'data-u': i });
     if (c.node) s.append(c.node); else s.innerHTML = c.html;
     markFootnotes(s, i);
-    flow.append(s); return s;
+    return s;
   });
   flow.addEventListener('click', e => {
     const m = e.target.closest('.fnm'); if (!m || !getSelection().isCollapsed) return;
@@ -4703,21 +4802,65 @@ function ChapterReader(book, scroller, b) {
   const lens = texts.map(t => t.length);
   const total = lens.reduce((a, c) => a + c, 0) || 1;
   const titles = book.chapters.map((c, i) => c.title || `الفصل ${num(i + 1)}`);
+  /* A long book keeps the full text only in the chapters near the screen. A chapter far away is «parked»: its content
+     moves to a detached holder and the empty section keeps its height, so the scroll position and the page numbers
+     stay the same. Highlights, bold isnads and the فهرس work on the holder too; anything that shows a chapter mounts it first.
+     A chapter never seen yet gets a height worked out from its length (in em, so it follows the font size). */
+  const parked = new Map(), lazy = secs.length > 30 && !!window.IntersectionObserver;
+  const node = u => parked.get(u) || secs[u];
+  const guess = u => `calc(${lens[u]} * var(--chk, .05em) + 3em)`;
+  let calibrated = false;
+  function mount(u) {
+    const h = parked.get(u); if (!h) return;
+    const s = secs[u], before = s.offsetHeight, above = s.isConnected && s.offsetTop + before <= scroller.scrollTop;
+    s.append(...h.childNodes); parked.delete(u);
+    s.classList.remove('parked'); s.style.height = '';
+    if (above) scroller.scrollTop += s.offsetHeight - before;
+  }
+  function park(u, h = s => s.offsetHeight + 'px') {
+    const s = secs[u]; if (parked.has(u)) return;
+    const sel = getSelection();
+    if (sel.rangeCount && !sel.isCollapsed && s.contains(sel.getRangeAt(0).commonAncestorContainer)) return; // the reader is selecting here
+    if (s.querySelector('mark.flash, .flash, .tocflash')) return;
+    const height = h(s); if (height === '0px') return;
+    const box = document.createElement('div'); box.append(...s.childNodes);
+    s.style.height = height; s.classList.add('parked'); parked.set(u, box);
+  }
+  // how tall a letter of text is, from the first long chapter shown; it fixes the guessed heights before the place is set
+  function calibrate(u) {
+    if (calibrated || !lazy) return;
+    const s = secs[u]; if (lens[u] < 600 || !s.offsetHeight) return;
+    const fs = parseFloat(getComputedStyle(s).fontSize) || 16, pad = parseFloat(getComputedStyle(s).paddingBottom) || 0;
+    flow.style.setProperty('--chk', Math.max(.01, Math.min(.2, (s.offsetHeight - pad) / fs / lens[u])).toFixed(4) + 'em');
+    calibrated = true;
+  }
+  if (lazy) { flow.classList.add('lazy'); secs.forEach((s, u) => park(u, () => guess(u))); }
+  flow.append(...secs);
+  const io = lazy ? new IntersectionObserver(es => {
+    for (const e of es) { const u = +e.target.dataset.u; if (e.isIntersecting) mount(u); else park(u); }
+  }, { root: scroller, rootMargin: '1600px 0px' }) : null;
+  if (io) secs.forEach(s => io.observe(s));
   const R = {
     kind: 'chap', units: secs.length, unitWord: 'فصل',
     label: u => titles[u] ? `${titles[u]}` : `الفصل ${num(u + 1)}`,
     short: u => /^صفحة /.test(titles[u] || '') ? titles[u] : `الفصل ${num(u + 1)}`,
     getText: async u => texts[u] || '',
     current: () => locate(scroller, secs),
-    scrollTo(u, f = 0) { const s = secs[u]; if (s) scroller.scrollTop = Math.max(0, s.offsetTop + f * s.offsetHeight - 20); },
+    scrollTo(u, f = 0) {
+      const s = secs[u]; if (!s) return;
+      // the guessed heights are fixed here, before the place is set, so they never move the page later
+      for (let k = u; k < Math.min(secs.length, u + 8) && !calibrated; k++) { mount(k); calibrate(k); }
+      mount(u);
+      scroller.scrollTop = Math.max(0, s.offsetTop + f * s.offsetHeight - 20);
+    },
     progress() { const { u, f } = this.current(); let c = 0; for (let i = 0; i < u; i++) c += lens[i]; c += f * lens[u]; return Math.min(1, c / total); },
     posLabel() { const { u } = this.current(); return `${this.short(u)} من ${num(secs.length)}`; },
     drawHighlights(only) {
       const list = only == null ? secs.map((_, i) => i) : [only];
       for (const u of list) {
-        unwrap(secs[u], 'mark.hl');
+        const n = node(u); unwrap(n, 'mark.hl');
         for (const h of b.highlights.filter(h => h.u === u).sort((x, y) => x.start - y.start))
-          wrapOffsets(secs[u], h.start, h.end, () => el('mark', { class: 'hl c' + h.color, 'data-id': h.id }));
+          wrapOffsets(n, h.start, h.end, () => el('mark', { class: 'hl c' + h.color, 'data-id': h.id }));
       }
     },
     unitOf(node) { const s = (node.nodeType === 1 ? node : node.parentElement)?.closest('.chap'); return s ? +s.dataset.u : null; },
@@ -4731,6 +4874,7 @@ function ChapterReader(book, scroller, b) {
     },
     jump(u, a, z) {
       const s = secs[u]; if (!s) return;
+      mount(u);
       const ms = wrapOffsets(s, a, z, () => el('mark', { class: 'flash' }));
       if (ms[0]) { scroller.scrollTop = Math.max(0, ms[0].getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 3); }
       else this.scrollTo(u, 0);
@@ -4742,25 +4886,34 @@ function ChapterReader(book, scroller, b) {
     toc() {
       const out = [];
       secs.forEach((s, u) => {
-        const hs = [...s.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(h => !h.classList.contains('pgno') && h.textContent.trim());
+        const hs = [...node(u).querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(h => !h.classList.contains('pgno') && h.textContent.trim());
         if (hs.length) hs.forEach(h => out.push({ u, t: h.textContent, lv: +h.tagName[1], node: h }));
         else if (book.chapters[u].title && !/^صفحة /.test(titles[u])) out.push({ u, t: titles[u], lv: 1, node: s });
       });
       return out;
     },
-    tocTop(e) { return e.node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop; },
+    tocTop(e) {
+      if (!e.node.isConnected) return secs[e.u].offsetTop; // a parked chapter: its heading is not on the page
+      return e.node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    },
     goToc(e) {
+      mount(e.u);
       scroller.scrollTop = Math.max(0, this.tocTop(e) - 12);
       e.node.classList.add('tocflash'); setTimeout(() => e.node.classList.remove('tocflash'), 1800);
     },
     paged: titles.some(t => /^صفحة /.test(t)),
     pageU(n) { const i = titles.indexOf(`صفحة ${num(n)}`); return i < 0 ? null : i; },
-    setFont() { document.documentElement.style.setProperty('--fs', S.fs); },
-    destroy() { book.revoke && book.revoke(); },
+    setFont() {
+      document.documentElement.style.setProperty('--fs', S.fs);
+      // parked chapters measured at the old size go back to a guess that follows the font
+      for (const u of parked.keys()) secs[u].style.height = guess(u);
+      calibrated = false; // measured again at the next scrollTo, which setSize does right after
+    },
+    destroy() { io && io.disconnect(); book.revoke && book.revoke(); },
   };
   R.setFont();
   R.drawHighlights();
-  setTimeout(() => boldSanads(b, secs, texts).catch(e => console.warn(e)), 400);
+  setTimeout(() => boldSanads(b, u => secs[u] && secs[u].isConnected ? node(u) : null, texts).catch(e => console.warn(e)), 400);
   flow.addEventListener('click', e => {
     const m = e.target.closest('mark.hl');
     if (m && getSelection().isCollapsed) openDrawer('notes', m.dataset.id);
@@ -5158,7 +5311,7 @@ function savePos(now) {
   const pos = c.R.current();
   const old = c.b.pos || { u: -1, f: 0 };
   if (pos.u === old.u && Math.abs(pos.f - old.f) < 0.02 && !now) return;
-  c.b.pos = pos; c.b.progress = +c.R.progress().toFixed(4); c.b.lastRead = Date.now();
+  c.b.pos = pos; c.b.progress = +c.R.progress().toFixed(4); c.b.lastRead = Date.now(); c.b.posLabel = c.R.posLabel();
   persist(c.b, now);
 }
 function updatePos() {
@@ -5245,8 +5398,12 @@ function openDrawer(tab, focusId) {
   if (tab === 'toc') tocOpen();
   if (tab === 'search') setTimeout(() => $('#q').focus({ preventScroll: true }), 50);
 }
-function closeDrawer() { $('#drawer').hidden = true; $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
-function rToolsShow(on) { $('#rTools').hidden = !on; $('#rnTools').setAttribute('aria-expanded', String(on)); }
+function closeDrawer() { $('#drawer').hidden = true; rtMoreShow(false); $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.setAttribute('aria-pressed', 'false')); }
+function rToolsShow(on) { $('#rTools').hidden = !on; $('#rnTools').setAttribute('aria-expanded', String(on)); if (!on) rtMoreShow(false); }
+function rtMoreShow(on, focus) {
+  $('#rtMore').hidden = !on; $('#rtMoreBtn').setAttribute('aria-expanded', String(on));
+  if (on && focus) $('#rtMore button:not([hidden])').focus();
+}
 $$('.tabs [role="tab"]').forEach(t => t.addEventListener('click', () => openDrawer(t.dataset.tab)));
 $$('.rtools [data-open], #rnav [data-open]').forEach(t => t.addEventListener('click', () => {
   if (!$('#drawer').hidden && S.tab === t.dataset.open) closeDrawer(); else openDrawer(t.dataset.open);
@@ -5256,6 +5413,11 @@ $('#rnTools').addEventListener('click', () => { const on = $('#rTools').hidden; 
 $('#rnBm').addEventListener('click', () => { rToolsShow(false); addBookmark(''); });
 $('#rtAlt').addEventListener('click', () => { rToolsShow(false); $('#altView').click(); });
 $('#rtZoomIn').addEventListener('click', () => zoom(1));
+$('#rtMoreBtn').addEventListener('click', e => rtMoreShow($('#rtMore').hidden, e.detail === 0));
+$('#altView').addEventListener('click', () => rtMoreShow(false));
+// the menu closes on a tap outside it, and on Escape (focus goes back to «أدوات»)
+document.addEventListener('pointerdown', e => { if (!$('#rtMore').hidden && !e.target.closest('.rt-more')) rtMoreShow(false); });
+$('.rt-more').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#rtMore').hidden) { e.stopPropagation(); rtMoreShow(false); $('#rtMoreBtn').focus(); } });
 $('#rtZoomOut').addEventListener('click', () => zoom(-1));
 
 /* ================= فهرس (table of contents) ================= */
@@ -6175,6 +6337,12 @@ function leaveGuest(mode) {
   try { localStorage.setItem('meshkah.guestSignup', mode); } catch { /* ignore */ }
   location.reload();
 }
+// Claude's tools need an account: a guest sees a small lock on them. They stay tappable, and the tap explains why (needAccount).
+const CLAUDE_TOOLS = '[data-open="summary"], [data-open="tashkeel"], [data-open="quiz"], [data-tab="summary"], [data-tab="tashkeel"], [data-tab="quiz"], #selbar [data-act="sum"], #selbar [data-act="tsh"], #selbar [data-act="quiz"]';
+function markGuestTools(guest) {
+  document.documentElement.classList.toggle('is-guest', guest);
+  for (const b of document.querySelectorAll(CLAUDE_TOOLS)) { if (guest) b.setAttribute('aria-describedby', 'acctHint'); else b.removeAttribute('aria-describedby'); }
+}
 function needAccount() {
   if ($('#needAcct')) return;
   const box = el('div', { class: 'need-acct', id: 'needAcct', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'needAcctT' },
@@ -6214,6 +6382,7 @@ async function startApp(user) {
   const guest = !!user.guest;
   $('#who').textContent = guest ? 'أنت داخل كضيف' : user.email || '';
   $('#signOutBtn').hidden = guest; $('#delAcctBtn').hidden = guest; $('#guestActs').hidden = !guest;
+  markGuestTools(guest);
   if (!guest) try { localStorage.removeItem(GUEST_KEY); } catch { /* ignore */ }
   await Meta.init(user);
   const moved = guest ? [] : await adoptGuestNotes(user.id);
