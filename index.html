@@ -130,6 +130,7 @@ button { cursor: pointer; }
 .shelf-empty { grid-column: 1 / -1; color: var(--muted); padding: 24px 4px; }
 .libtext { margin: 18px 0 8px; } .libtext h2 { font-size: 18px; margin: 18px 0 8px; } .libtext h2 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-inline-start: 6px; }
 .libtext .btn { margin-top: 2px; }
+.libtext .lt-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; list-style: none; margin: 0; padding: 0; }
 .book { display: grid; grid-template-columns: 54px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
 .book:has(.cover) { grid-template-columns: 76px 1fr; }
@@ -700,7 +701,6 @@ details.item summary { cursor: pointer; font-weight: 500; }
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             أضف كتاب
           </label>
-          <button class="btn" id="hadFindBtn" type="button">ابحث في الأحاديث</button>
           <input id="fileInput" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple>
         </div>
       </header>
@@ -1123,7 +1123,7 @@ details.item summary { cursor: pointer; font-weight: 500; }
       <li><b><span class="n">٣</span>ظلّل وعلّم</b>حدد أي عبارة واختر لونها واكتب عليها ملاحظة، وحط علامة عند مكانك. كله تلقاه في «ملاحظاتي».</li>
       <li><b><span class="n">٤</span>ابحث في الكتاب</b>البحث يلقى الكلمة بالتشكيل وبدونه، وأسماء الرواة حتى لو كتبتها «ابن» أو «بن».</li>
       <li><b><span class="n">٥</span>لخّص واختبر نفسك</b>Claude يلخص لك العبارة أو الصفحة أو الفصل، ويشكّل النص، ويسوي لك اختبار تختار نوعه وصعوبته.</li>
-      <li><b><span class="n">٦</span>الأحاديث</b>«ابحث في الأحاديث» يدور في كتب الحديث، وصفحة الحديث تعرض النص مشكول والسند بخط عريض، مع مصادره ورواته.</li>
+      <li><b><span class="n">٦</span>الأحاديث</b>اكتب في مربع البحث فوق ويطلع لك الكتب والأحاديث مع بعض، ومنه تفتح كل الأحاديث أو تبحث بالموضوع. وصفحة الحديث تعرض النص مشكول والسند بخط عريض، مع مصادره ورواته.</li>
       <li><b><span class="n">٧</span>راوي</b>في قسم «رجال» تبحث عن أي راوٍ، وتطلع ترجمته وأقوال العلماء فيه وشيوخه وتلاميذه.</li>
       <li><b><span class="n">٨</span>ميزان الشعر</b>في قسم «شعر» تكتب الأبيات أو تسجلها بصوتك بلحنها، ويطلع لك البحر والتفعيلات والتقطيع.</li>
     </ol>
@@ -1679,7 +1679,7 @@ function renderLibrary() {
 $('#libQ').addEventListener('input', debounce(renderLibrary, 120));
 $('#libQ').addEventListener('input', debounce(() => libTextRun($('#libQ').value), 450));
 /* ---- كلمات البحث السابقة: آخر ١٢ بحث، على هالجهاز ولكل حساب، تطلع تحت مربع البحث وهو فاضي.
-   كل كلمة لها ✕ تمسحها، و«امسح الكل» يمسحهم كلهم. البحث فوق في المكتبة والبحث داخل الكتاب يتشاركون نفس القائمة.
+   كل كلمة لها ✕ تمسحها، و«امسح الكل» يمسحهم كلهم. البحث فوق في المكتبة وصفحة «كل الأحاديث» والبحث داخل الكتاب يتشاركون نفس القائمة.
    خانات البحث عليها autocomplete="off" عشان قائمة المتصفح نفسه (اللي ما نقدر نمسحها من هني) ما تطلع. */
 const QH_MAX = 12;
 const qhKey = () => 'meshkah.qhist.' + (Meta.uid || 'anon');
@@ -1708,6 +1708,8 @@ function qhRedraw() {
     const i = $('#libQ'); i.value = q; i.dispatchEvent(new Event('input')); qhAdd(q); i.focus();
   });
   qhRender($('#qHist'), !$('#q').value.trim(), q => { $('#q').value = q; runSearch(); });
+  const hs = $('#hsQ');
+  if (hs && $('#hsHist')) qhRender($('#hsHist'), !hs.value.trim(), q => { hs.value = q; HSR.q = q; qhAdd(q); HSR.rows = []; hadSearchRun(0); qhRedraw(); });
 }
 // a tap on the list keeps the focus in the search box, so the list stays open under the finger
 $('#libHist').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
@@ -1779,8 +1781,10 @@ function libTextShow() {
       box.append(el('button', { type: 'button', class: 'hv-src', onclick: () => hadOpen(r.id) },
         el('span', { class: 't', text: hadName(r.b) }), el('span', { class: 'c', text: `ج${hadNum(r.v)} ص${hadNum(r.p)} ح${hadNum(r.n)}` }), snip));
     }
-    if (LT.hadTotal > LT.had.length) box.append(el('button', { type: 'button', class: 'btn', text: `اعرض كل الأحاديث (${num(LT.hadTotal)})`,
-      onclick: () => { HSR.q = LT.q; HSR.mode = LT.hadMode; HSR.books = null; HSR.rows = []; hadSearchOpen(); hadSearchRun(0); } }));
+    const allHad = mode => { qhAdd(LT.q); HSR.q = LT.q; HSR.mode = mode; HSR.books = null; HSR.rows = []; hadSearchOpen(); hadSearchRun(0); };
+    box.append(el('div', { class: 'lt-acts' },
+      LT.hadTotal > LT.had.length ? el('button', { type: 'button', class: 'btn', text: `اعرض كل الأحاديث (${num(LT.hadTotal)})`, onclick: () => allHad(LT.hadMode) }) : null,
+      el('button', { type: 'button', class: 'btn', text: `ابحث عن «${LT.q}» كموضوع`, title: 'أبواب الموضوع في كتب الحديث، والروايات اللي ذكرته في أبواب ثانية', onclick: () => allHad('topic') })));
   }
   // صفحات باقي الكتب
   box.append(el('h2', {}, 'في صفحات الكتب', LT.pagesTotal ? el('small', { text: `${LT.part ? 'أكثر من ' : ''}${arCount(LT.pagesTotal, 'صفحة', LT.part)} في ${arCount(LT.nb, 'كتاب', true)}` }) : null));
@@ -3548,8 +3552,8 @@ async function hadSearchOpen(push = true) {
   v.hidden = false; document.body.style.overflow = 'hidden';
   $('#hadPrev').hidden = $('#hadNext').hidden = true;
   body.textContent = '';
-  const input = el('input', { type: 'search', id: 'hsQ', value: HSR.q, placeholder: HSR.mode === 'topic' ? 'اكتب موضوع، مثل: بر الوالدين' : 'اكتب عبارة من الحديث', 'aria-label': HSR.mode === 'topic' ? 'موضوع البحث' : 'عبارة من الحديث', enterkeyhint: 'search' });
-  const form = el('form', { class: 'hs-form', onsubmit: e => { e.preventDefault(); HSR.q = input.value.trim(); HSR.rows = []; hadSearchRun(0); } },
+  const input = el('input', { type: 'search', id: 'hsQ', autocomplete: 'off', oninput: qhRedraw, value: HSR.q, placeholder: HSR.mode === 'topic' ? 'اكتب موضوع، مثل: بر الوالدين' : 'اكتب عبارة من الحديث', 'aria-label': HSR.mode === 'topic' ? 'موضوع البحث' : 'عبارة من الحديث', enterkeyhint: 'search' });
+  const form = el('form', { class: 'hs-form', onsubmit: e => { e.preventDefault(); HSR.q = input.value.trim(); qhAdd(HSR.q); HSR.rows = []; hadSearchRun(0); } },
     input, el('button', { class: 'btn primary', text: 'ابحث' }));
   const modeChips = el('div', { class: 'chips' }, [['topic', 'موضوع'], ['phrase', 'العبارة بنفس الترتيب'], ['all', 'كل الكلمات بأي مكان']].map(([m, label]) =>
     el('button', { type: 'button', text: label, 'aria-pressed': String(HSR.mode === m), onclick: () => { HSR.mode = m; hadSearchOpen(false); if (HSR.q) { HSR.rows = []; hadSearchRun(0); } } })));
@@ -3561,9 +3565,9 @@ async function hadSearchOpen(push = true) {
     } })));
   body.append(el('h2', { class: 'hv-h', id: 'hadH', text: 'البحث في الأحاديث' }),
     el('p', { class: 'hint', text: HSR.mode === 'topic' ? 'اكتب موضوع وتطلع لك رواياته من الكتب الأربعة والوسائل والمستدرك والبحار: أول شي روايات الأبواب اللي في الموضوع، وبعدها الروايات اللي ذكرته في أبواب ثانية. وفي «باقي الكتب» تلقاه في كل كتب المكتبة النصية.' : 'ابحث بعبارة من متن الحديث في الكتب الأربعة والوسائل والمستدرك والبحار. التشكيل والهمزات ما تفرق.' }),
-    form, el('div', { class: 'hs-opts' }, modeChips, bookChips),
+    form, el('div', { class: 'qhist', id: 'hsHist', hidden: true }), el('div', { class: 'hs-opts' }, modeChips, bookChips),
     el('div', { class: 'status', id: 'hsStatus', role: 'status' }), el('div', { class: 'hs-terms', id: 'hsTerms' }), el('div', { class: 'hs-res', id: 'hsRes' }));
-  hadSearchShow();
+  hadSearchShow(); qhRedraw();
   if (!HSR.q) setTimeout(() => input.focus(), 60);
 }
 async function hadSearchRun(off) {
@@ -4024,7 +4028,6 @@ function hadIdxRender() {
   b.hidden = !HSR.missing;
 }
 $('#hadIdxBtn').addEventListener('click', hadIdxImport);
-$('#hadFindBtn').addEventListener('click', () => hadSearchOpen());
 $('#hadFind').addEventListener('click', () => hadSearchOpen());
 $('#hadClose').addEventListener('click', () => hadClose());
 $('#hadPrev').addEventListener('click', () => { const { d, h } = HAD.cur, j = d.h.indexOf(h); if (j > 0) hadOpen(`${d.book}-${d.vol}-${d.h[j - 1].i}`); });
