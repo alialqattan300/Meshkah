@@ -2822,7 +2822,12 @@ var clsId = v => `cls-${v.book}-v${String(v.vol).padStart(3, '0')}`;
 var clsPath = v => clsId(v) + (v.rev > 1 ? `.r${v.rev}` : '') + '.json';
 var clsTodo = v => { const b = S.books.get(clsId(v)); return !b || (v.rev > 1 && b.assetId !== clsPath(v)); };
 async function clsIndex() {
-  if (!CLS.index) { const r = await fetch('/data/classics/index.json'); if (!r.ok) throw new Error('ما قدرت أحمّل قائمة الكتب'); CLS.index = await r.json(); }
+  if (!CLS.index) {
+    // the list changes whenever books are added: ask the network first (a query skips the offline copy), and use the saved copy only offline
+    let r = await fetch('/data/classics/index.json?t=' + Date.now(), { cache: 'no-store' }).catch(() => null);
+    if (!r || !r.ok) r = await fetch('/data/classics/index.json');
+    if (!r.ok) throw new Error('ما قدرت أحمّل قائمة الكتب'); CLS.index = await r.json();
+  }
   return CLS.index;
 }
 async function clsUpload(v) {
