@@ -1141,6 +1141,20 @@ function el(tag, props, ...kids) {
   return e;
 }
 const num = n => Number(n).toLocaleString('ar-EG');
+/* Counting in Arabic: «كتاب واحد، كتابان، ٣ كتب، ١١ كتاباً، ١٠٠ كتاب» (the noun follows the last two digits).
+   oblique: after a preposition or as an object the two is «كتابين» (في كتابين، لقيت حديثين). */
+const AR_NOUN = {
+  'كتاب': ['كتاب واحد', 'كتابان', 'كتابين', 'كتب', 'كتاباً', 'كتاب'],
+  'حديث': ['حديث واحد', 'حديثان', 'حديثين', 'أحاديث', 'حديثاً', 'حديث'],
+  'صفحة': ['صفحة واحدة', 'صفحتان', 'صفحتين', 'صفحات', 'صفحةً', 'صفحة'],
+};
+function arCount(n, noun, oblique) {
+  const f = AR_NOUN[noun]; n = Math.max(0, Math.round(+n || 0));
+  if (n === 1) return f[0];
+  if (n === 2) return oblique ? f[2] : f[1];
+  const r = n % 100;
+  return `${num(n)} ${r >= 3 && r <= 10 ? f[3] : r >= 11 ? f[4] : f[5]}`;
+}
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 120 }) : setTimeout(r, 16)));
@@ -1687,7 +1701,7 @@ function libTextShow() {
   if (LT.err) box.append(el('p', { class: 'status err', role: 'status', text: LT.err }));
   // الأحاديث
   if (LT.had) {
-    box.append(el('h2', {}, 'في الأحاديث', LT.hadTotal ? el('small', { text: `${num(LT.hadTotal)} حديث` }) : null));
+    box.append(el('h2', {}, 'في الأحاديث', LT.hadTotal ? el('small', { text: arCount(LT.hadTotal, 'حديث') }) : null));
     if (!LT.had.length) box.append(el('p', { class: 'hint', text: 'ما لقيت حديث فيه هالكلمات.' }));
     for (const r of LT.had) {
       const snip = el('span', { class: 's' });
@@ -1699,7 +1713,7 @@ function libTextShow() {
       onclick: () => { HSR.q = LT.q; HSR.mode = LT.hadMode; HSR.books = null; HSR.rows = []; hadSearchOpen(); hadSearchRun(0); } }));
   }
   // صفحات باقي الكتب
-  box.append(el('h2', {}, 'في صفحات الكتب', LT.pagesTotal ? el('small', { text: `${LT.part ? 'أكثر من ' : ''}${num(LT.pagesTotal)} صفحة في ${num(LT.nb)} كتاب` }) : null));
+  box.append(el('h2', {}, 'في صفحات الكتب', LT.pagesTotal ? el('small', { text: `${LT.part ? 'أكثر من ' : ''}${arCount(LT.pagesTotal, 'صفحة', LT.part)} في ${arCount(LT.nb, 'كتاب', true)}` }) : null));
   if (words.length < 2) box.append(el('p', { class: 'hint', text: 'عشان تدوّر في صفحات كل الكتب، اكتب كلمتين أو أكثر، مثل «فضل الصبر».' }));
   else if (LT.pagesErr) box.append(el('p', { class: 'status err', role: 'status', text: LT.pagesErr }));
   else if (!LT.pages.length && !LT.busy) box.append(el('p', { class: 'hint', text: 'ما لقيت صفحة فيها هالعبارة بنفس الترتيب.' }));
@@ -1758,7 +1772,7 @@ function homeLazy(ul, items) {
 function homeRow(title, list, total, onAll, withPos) {
   const more = onAll && total > list.length;
   return el('section', { class: 'hrow', 'aria-label': title },
-    el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: `${num(total)} كتاب` }) : null,
+    el('div', { class: 'hrow-h' }, el('h2', { text: title, class: CAT_FONT[title] ? 'catf' : null, style: CAT_FONT[title] ? `font-family:"${CAT_FONT[title]}", var(--f-display)` : null }), total ? el('span', { class: 'n', text: arCount(total, 'كتاب') }) : null,
       onAll ? el('button', { type: 'button', class: 'btn ghost small', onclick: onAll }, 'الكل ›') : null),
     homeLazy(el('ul', { class: 'hstrip' }), () => [...list.map(b => homeCover(b, withPos)),
       ...(more ? [el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' })))] : [])]));
@@ -2105,7 +2119,7 @@ function renderCats(all) {
     const n = count(catSel);
     bar.append(el('button', { type: 'button', class: 'btn ghost small', onclick: () => { pickCat('all'); $('#libView').scrollTo({ top: 0 }); } }, '› المكتبة'),
       el('h2', { text: catSel === 'all' ? 'كل الكتب' : catSel === 'none' ? 'بدون قسم' : catSel }),
-      n ? el('span', { class: 'n', text: `${num(n)} كتاب` }) : null);
+      n ? el('span', { class: 'n', text: arCount(n, 'كتاب') }) : null);
   }
   const tools = $('#catTools'); tools.textContent = '';
   const toSort = none.filter(b => !b.id.endsWith(TSH_SUFFIX) || !S.books.has(b.id.slice(0, -TSH_SUFFIX.length)));
@@ -3390,7 +3404,7 @@ function hadSearchShow() {
   if (HSR.mode === 'topic') return hadTopicShow(st, out);
   if (!HSR.q) { st.textContent = ''; return; }
   st.className = 'status';
-  st.textContent = HSR.total ? `لقيت ${num(HSR.total)} حديث.` : 'ما لقيت حديث فيه هالعبارة. جرّب «كل الكلمات بأي مكان»، أو كلمات أقل.';
+  st.textContent = HSR.total ? `لقيت ${arCount(HSR.total, 'حديث', true)}.` : 'ما لقيت حديث فيه هالعبارة. جرّب «كل الكلمات بأي مكان»، أو كلمات أقل.';
   const words = norm(HSR.q).split(' ').filter(Boolean);
   if (words.length === 1) { // this search is by letters, so offer the meanings of a word that has more than one
     const q = HSR.q, mode = HSR.mode;
@@ -3602,7 +3616,7 @@ function bksShow() {
   const st = $('#hsStatus'), out = $('#hsRes'); if (!st || !out || HTP.tab !== 'books' || HSR.mode !== 'topic') return;
   out.textContent = '';
   st.className = BKS.err ? 'status err' : 'status';
-  st.textContent = BKS.err || (BKS.busy && !BKS.rows.length ? 'يدوّر في باقي الكتب…' : BKS.total ? `لقيت ${BKS.part ? 'أكثر من ' : ''}${num(BKS.total)} صفحة في ${num(BKS.nb)} كتاب، والأقرب للموضوع أول.${BKS.part ? ' الموضوع واسع، فهذا جزء من النتايج. اختر قسم عشان تطلع لك باقي صفحاته.' : ''}` : 'ما لقيت الموضوع في هالكتب.');
+  st.textContent = BKS.err || (BKS.busy && !BKS.rows.length ? 'يدوّر في باقي الكتب…' : BKS.total ? `لقيت ${BKS.part ? 'أكثر من ' : ''}${arCount(BKS.total, 'صفحة', true)} في ${arCount(BKS.nb, 'كتاب', true)}، والأقرب للموضوع أول.${BKS.part ? ' الموضوع واسع، فهذا جزء من النتايج. اختر قسم عشان تطلع لك باقي صفحاته.' : ''}` : 'ما لقيت الموضوع في هالكتب.');
   out.append(el('div', { class: 'chips' }, ['', ...CATS].map(c => el('button', { type: 'button', text: c || 'كل الأقسام', 'aria-pressed': String(BKS.cat === c), onclick: () => { BKS.cat = c; bksRun(0); } }))));
   const rx = HTP.cur.rx;
   for (const r of BKS.rows) {
@@ -3737,7 +3751,7 @@ function verseShow() {
   if (!VS.q) { st.textContent = ''; return; }
   const exact = VS.rows.filter(r => r.exact).length;
   st.textContent = !VS.total ? 'ما لقيت البيت. تأكد من الكلمات، أو اكتب جزء أقصر منه.'
-    : `لقيته في ${VS.part ? 'أكثر من ' : ''}${num(VS.total)} صفحة من ${num(VS.nb)} كتاب.` + (VS.rows.length && !exact ? ' ما لقيته بنفس الكلمات بالضبط، فهذي أقرب الأبيات له.' : '');
+    : `لقيته في ${VS.part ? 'أكثر من ' : ''}${arCount(VS.total, 'صفحة', true)} من ${arCount(VS.nb, 'كتاب', true)}.` + (VS.rows.length && !exact ? ' ما لقيته بنفس الكلمات بالضبط، فهذي أقرب الأبيات له.' : '');
   const pri = new Set([...S.books.values()].filter(b => catOf(b) === 'شعر').map(b => b.id));
   let part = '';
   for (const r of VS.rows) {
@@ -4608,7 +4622,7 @@ async function convertAll() {
   } finally {
     convAll.running = false; renderLibrary();
     const left = pdfsToConvert().length;
-    toast(left ? `تحوّل ${num(n)} كتاب. باقي ${num(left)}، اضغط «حوّل كل الكتب» يكمل.` : 'تحوّلت كل الكتب.', 7000);
+    toast(left ? `تحوّل ${arCount(n, 'كتاب')}. باقي ${num(left)}، اضغط «حوّل كل الكتب» يكمل.` : 'تحوّلت كل الكتب.', 7000);
   }
 }
 async function convertBook(id) {

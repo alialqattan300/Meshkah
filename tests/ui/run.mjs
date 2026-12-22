@@ -1,4 +1,4 @@
-// Tests small pure helpers of the home page in index.html: how each book's cover gets its own look.
+// Tests small pure helpers in index.html: how each book's cover gets its own look, and counting in Arabic.
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -6,6 +6,9 @@ const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const slice = (from, to) => html.slice(html.indexOf(from), html.indexOf(to));
 const coverSrc = slice('function coverHash', 'function coverLetter');
 const { coverLook, shiftHex } = new Function(coverSrc + '\nreturn { coverLook, shiftHex };')();
+const countFrom = html.indexOf('const AR_NOUN'), countTo = html.indexOf('\n}\n', html.indexOf('function arCount')) + 3;
+const num = n => Number(n).toLocaleString('ar-EG');
+const arCount = new Function('num', html.slice(countFrom, countTo) + '\nreturn arCount;')(num);
 
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log('ok', name); };
@@ -39,5 +42,29 @@ t('the colour stays close to the section palette', () => {
 t('shiftHex keeps a colour when nothing moves', () => {
   assert.equal(shiftHex('#3e2d52', 0, 0), '#3e2d52');
   assert.match(shiftHex('#1c4f3f', 12, -0.05), /^#[0-9a-f]{6}$/);
+});
+t('books are counted the Arabic way', () => {
+  assert.equal(arCount(1, 'كتاب'), 'كتاب واحد');
+  assert.equal(arCount(2, 'كتاب'), 'كتابان');
+  assert.equal(arCount(2, 'كتاب', true), 'كتابين');
+  assert.equal(arCount(3, 'كتاب'), '٣ كتب');
+  assert.equal(arCount(10, 'كتاب'), '١٠ كتب');
+  assert.equal(arCount(11, 'كتاب'), '١١ كتاباً');
+  assert.equal(arCount(21, 'كتاب'), '٢١ كتاباً');
+  assert.equal(arCount(96, 'كتاب'), '٩٦ كتاباً');
+  assert.equal(arCount(100, 'كتاب'), '١٠٠ كتاب');
+  assert.equal(arCount(103, 'كتاب'), '١٠٣ كتب');
+  assert.equal(arCount(115, 'كتاب'), '١١٥ كتاباً');
+});
+t('hadiths and pages too', () => {
+  assert.equal(arCount(1, 'حديث'), 'حديث واحد');
+  assert.equal(arCount(2, 'حديث', true), 'حديثين');
+  assert.equal(arCount(7, 'حديث'), '٧ أحاديث');
+  assert.equal(arCount(40, 'حديث'), '٤٠ حديثاً');
+  assert.equal(arCount(1, 'صفحة'), 'صفحة واحدة');
+  assert.equal(arCount(2, 'صفحة'), 'صفحتان');
+  assert.equal(arCount(5, 'صفحة'), '٥ صفحات');
+  assert.equal(arCount(395, 'صفحة'), '٣٩٥ صفحةً');
+  assert.equal(arCount(1000, 'صفحة'), '١٬٠٠٠ صفحة');
 });
 console.log(`\n${pass} passed`);
