@@ -2798,7 +2798,8 @@ $('#classicsBtn').addEventListener('click', classicsImport);
    since the cleanup was made is left alone. The cleaned book goes up as a new file <id>.r2.json (the old file stays as
    the backup), midad_books points to it, and its pages in midad_pages are rebuilt (bksIndex). */
 var CLN = { data: null, running: false, stop: false };
-const CLN_URL = '/data/cleanup/openiti-2026-12-22.json';
+// later lists clean books already cleaned by earlier ones (their path is the earlier list's out)
+const CLN_URLS = ['/data/cleanup/openiti-2026-12-22.json', '/data/cleanup/openiti-2026-12-22b.json'];
 async function clnHash(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -2806,8 +2807,17 @@ async function clnHash(s) {
 function clnApply(s, ops) { let out = '', pos = 0; for (const [a, z, t] of ops) { out += s.slice(pos, a) + t; pos = z; } return out + s.slice(pos); }
 // still the original file (the cleaned one is <id>.r2.json)
 const clnTodo = x => { const b = S.books && S.books.get(x.id); return !!b && b.assetId === x.path; };
+// a book whose search pages are rebuilt from its current file, once per device
+const clnReTodo = x => clnTodo(x) && !localStorage.getItem('cln-re:' + x.id);
+const clnLeft = () => CLN.data.books.filter(clnTodo).length + CLN.data.reindex.filter(clnReTodo).length;
 async function clnLoad() {
-  if (!CLN.data) { const r = await fetch(CLN_URL); if (!r.ok) throw new Error('ما قدرت أحمّل ملف التنظيف.'); CLN.data = await r.json(); }
+  if (!CLN.data) {
+    const all = await Promise.all(CLN_URLS.map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('ما قدرت أحمّل ملف التنظيف.'); return r.json(); }));
+    const books = all.flatMap(d => d.books || []);
+    // a cleaned book whose search pages failed to rebuild comes back as a book to re-index
+    const again = books.filter(x => localStorage.getItem('cln-ix:' + x.id)).map(x => ({ id: x.id, title: x.title, path: x.out || x.id + '.r2.json' }));
+    CLN.data = { books, reindex: [...all.flatMap(d => d.reindex || []), ...again] };
+  }
   return CLN.data;
 }
 // the cleaned book as a JSON string, or null when a page is not the one the cleanup was made from
@@ -2826,7 +2836,7 @@ function cleanRender() {
   const btn = $('#cleanBtn'); if (!btn || CLN.running) return;
   if (!canAdd() || !S.books || !libLoaded || S.offline) { btn.hidden = true; return; }
   if (!CLN.data) { btn.hidden = true; clnLoad().then(cleanRender).catch(() => {}); return; }
-  const left = CLN.data.books.filter(clnTodo).length;
+  const left = clnLeft();
   btn.hidden = !left; btn.textContent = `نظّف نص الكتب (${arCount(left, 'كتاب')})`;
 }
 async function cleanRun() {
@@ -2837,7 +2847,7 @@ async function cleanRun() {
   toast('بدأ تنظيف نص الكتب. خل الصفحة مفتوحة لين يخلص، والزر بالقائمة يوقفه.', 8000);
   let done = 0; const skipped = [], failed = [];
   try {
-    const todo = (await clnLoad()).books.filter(clnTodo);
+    const todo = (await clnLoad()).books.filter(clnTodo), retodo = CLN.data.reindex.filter(clnReTodo);
     for (let k = 0; k < todo.length && !CLN.stop; k++) {
       const x = todo[k], b = S.books.get(x.id);
       btn.textContent = `ينظّف «${x.title}» (${num(k + 1)} من ${num(todo.length)}). اضغط للإيقاف`;
@@ -2845,7 +2855,7 @@ async function cleanRun() {
         const { data, error } = await sb.storage.from(BUCKET).download(x.path); if (error) throw error;
         const out = await clnBook(x, await data.text());
         if (!out) { skipped.push(x.title); continue; }
-        const path = x.id + '.r2.json', blob = new Blob([out], { type: 'application/json' });
+        const path = x.out || x.id + '.r2.json', blob = new Blob([out], { type: 'application/json' });
         const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json', upsert: true });
         if (up.error) throw up.error;
         const { error: e2 } = await sb.from('midad_books').update({ storage_path: path, size: blob.size }).eq('id', x.id);
@@ -2854,11 +2864,22 @@ async function cleanRun() {
         memFiles.delete(x.id);
         try { await IDB.put('files', x.id, blob); await IDB.put('text', 'asset:' + x.id, path); } catch { memFiles.set(x.id, blob); }
         await Promise.all([IDB.del('text', x.id), IDB.del('text', x.id + ':ov')]).catch(() => {});
-        await bksIndex(x.id, blob);
-        done++;
+        if (await bksIndex(x.id, blob, true)) done++;
+        else { localStorage.setItem('cln-ix:' + x.id, '1'); CLN.data.reindex.push({ id: x.id, title: x.title, path }); failed.push(x.title + ' (البحث)'); }
       } catch (e) { console.warn('clean', x.id, e); failed.push(x.title); }
     }
-    const left = CLN.data.books.filter(clnTodo).length - skipped.length;
+    // books whose search pages are out of date: rebuild them from the file the book has now
+    for (let k = 0; k < retodo.length && !CLN.stop; k++) {
+      const x = retodo[k];
+      btn.textContent = `يحدّث البحث في «${x.title}» (${num(k + 1)} من ${num(retodo.length)}). اضغط للإيقاف`;
+      try {
+        const { data, error } = await sb.storage.from(BUCKET).download(x.path); if (error) throw error;
+        if (!await bksIndex(x.id, data, true)) throw new Error('search pages');
+        localStorage.setItem('cln-re:' + x.id, '1'); localStorage.removeItem('cln-ix:' + x.id);
+        done++;
+      } catch (e) { console.warn('reindex', x.id, e); failed.push(x.title + ' (البحث)'); }
+    }
+    const left = clnLeft() - skipped.length;
     toast([done ? `نظّفت ${arCount(done, 'كتاب')}.` : '', left > 0 ? `باقي ${arCount(left, 'كتاب')}، اضغط الزر مرة ثانية وتكمل.` : '',
       skipped.length ? `ما لمست ${arCount(skipped.length, 'كتاب')} لأنها تغيّرت من وقت ما تجهّز التنظيف: ${skipped.slice(0, 3).join('، ')}.` : '',
       failed.length ? `ما زبط: ${failed.slice(0, 5).join('، ')}.` : ''].filter(Boolean).join(' '), 15000);
@@ -3854,8 +3875,9 @@ async function verseOpen(r, q) {
 $('#verseForm').addEventListener('submit', e => { e.preventDefault(); verseRun(0); });
 
 // admin: put a new text book into the search, page by page
-async function bksIndex(id, blob) {
-  if (!Meta.canAdd || BKS_SKIP.test(id)) return;
+// returns true when the book's search pages were written; prune also removes pages the book no longer has
+async function bksIndex(id, blob, prune) {
+  if (!Meta.canAdd || BKS_SKIP.test(id)) return false;
   try {
     const d = JSON.parse(await blob.text()), doc = new DOMParser(), rows = [];
     (d.chapters || []).forEach((c, u) => {
@@ -3865,7 +3887,12 @@ async function bksIndex(id, blob) {
       if (t.length > 15) rows.push({ bk: id, u, p: Array.isArray(d.pno) ? d.pno[u] : u + 1, t: t.slice(0, 60000) });
     });
     for (let j = 0; j < rows.length; j += 100) { const { error } = await sb.from('midad_pages').upsert(rows.slice(j, j + 100)); if (error) throw error; }
-  } catch (e) { console.warn('book search index', e); }
+    if (prune && rows.length) {
+      const { error } = await sb.from('midad_pages').delete().eq('bk', id).not('u', 'in', `(${rows.map(r => r.u).join(',')})`);
+      if (error) throw error;
+    }
+    return true;
+  } catch (e) { console.warn('book search index', e); return false; }
 }
 // admin: load every hadith into midad_hadith, volume by volume; a volume already complete is skipped
 async function hadIdxImport() {
