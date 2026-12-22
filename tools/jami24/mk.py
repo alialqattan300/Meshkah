@@ -27,7 +27,7 @@ for n,bl in pages:
 print('chapters',len(ch),'pages',len(pages),'notes',fnc,'refs',refc)
 T=esc(title); bid='urn:meshkah:jami_ahadith-24'
 page=lambda t,b:f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ar" xml:lang="ar" dir="rtl"><head><meta charset="UTF-8"/><title>{t}</title><link rel="stylesheet" href="style.css"/></head><body dir="rtl">{b}</body></html>'
-src=zipfile.ZipFile('/home/claude/meshkah/data/classics/jami_ahadith/v024.epub'); css=src.read('OEBPS/style.css').decode()
+src=zipfile.ZipFile('/home/claude/meshkah/data/classics/jami_ahadith/v023.epub'); css=src.read('OEBPS/style.css').decode()
 man=[];sp=[];nav=[];ncx=[]
 with zipfile.ZipFile('jami24.epub','w') as z:
     z.writestr(zipfile.ZipInfo('mimetype'),'application/epub+zip',compress_type=zipfile.ZIP_STORED)
