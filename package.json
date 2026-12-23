@@ -20,7 +20,8 @@
     "test:ui": "node tests/ui/run.mjs",
     "test:cleanup": "node tests/cleanup/run.mjs",
     "app:www": "node tools/app/build-www.mjs",
-    "app:sync": "node tools/app/build-www.mjs && npx cap sync"
+    "app:sync": "node tools/app/build-www.mjs && npx cap sync",
+    "test:apphide": "node tests/apphide/run.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.1"
