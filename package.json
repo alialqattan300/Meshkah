@@ -4,6 +4,12 @@
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "1.1.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/share": "9.0.3",
     "@supabase/supabase-js": "2.117.3"
   },
   "scripts": {
@@ -12,6 +18,11 @@
     "test:sync": "node tests/sync/run.mjs",
     "test:search": "node tests/search/run.mjs",
     "test:ui": "node tests/ui/run.mjs",
-    "test:cleanup": "node tests/cleanup/run.mjs"
+    "test:cleanup": "node tests/cleanup/run.mjs",
+    "app:www": "node tools/app/build-www.mjs",
+    "app:sync": "node tools/app/build-www.mjs && npx cap sync"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
   }
 }

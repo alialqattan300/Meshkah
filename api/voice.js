@@ -2,6 +2,7 @@
 // so «ميزان الشعر» can scan it the way it was chanted. The ElevenLabs key stays on the server.
 import { createClient } from '@supabase/supabase-js';
 import { takeUsage } from './_usage.js';
+import { appCors } from './_cors.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://gikbfmyiciabrkuikftp.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_y3MXoYQ8_ZYySh7MOtRLBw_SMphq4W5';
@@ -10,6 +11,7 @@ const MAX_AUDIO_BYTES = 8 * 1024 * 1024; // about a minute of audio, with room t
 const AUDIO_TYPES = /^audio\/|^video\/(webm|mp4)/;
 
 export default async function handler(req, res) {
+  if (appCors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ code: 'method_not_allowed' });
   if (!process.env.ELEVENLABS_API_KEY) return res.status(503).json({ code: 'voice_not_configured' });
 
