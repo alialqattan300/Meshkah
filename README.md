@@ -53,7 +53,7 @@
 1. `npm install`
 2. `npm run app:sync` (يجهّز مجلد `www` وينسخه للمشروعين)
 3. أندرويد: `npx cap open android` ومن Android Studio: Build ← Generate Signed App Bundle. احفظ ملف مفتاح التوقيع وكلمته بمكان آمن، لأنه لو ضاع ما تقدر تحدّث التطبيق.
-4. آيفون: يحتاج Xcode على ماك أو بناء سحابي.
+4. آيفون (بدون ماك): من تبويب Actions في GitHub ← iOS ← Run workflow. يبني نسخة موقّعة على ماك سحابي ويرفعها لـ TestFlight. يحتاج أسرار المستودع المكتوبة بأول `.github/workflows/ios.yml`. وأي طلب دمج يغيّر التطبيق يتجرّب بناؤه لحاله بدون توقيع.
 
 الأيقونات وشاشة البداية: `python3 tools/app/make-icons.py` (يولّدها من `icons/icon-maskable-512.png`).
 رقم النسخة: `versionCode` و `versionName` في `android/app/build.gradle`، و `MARKETING_VERSION` و `CURRENT_PROJECT_VERSION` في مشروع Xcode. زيدهم مع كل رفع.
