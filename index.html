@@ -640,6 +640,11 @@ details.item summary { cursor: pointer; font-weight: 500; }
 .gd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .gd-acts .btn.primary { min-width: 160px; }
 @media (max-width: 600px) { .gd-h { font-size: 23px; } }
+.ai-ok-veil { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ai-ok { background: var(--surface); color: var(--ink); max-width: 460px; width: 100%; max-height: 90vh; overflow: auto; border-radius: 14px; padding: 18px 18px 14px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.ai-ok h3 { margin: 0 0 8px; }
+.ai-ok ul { padding-inline-start: 20px; margin: 8px 0; line-height: 1.8; }
+.ai-ok .row { display: flex; gap: 8px; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -752,6 +757,10 @@ details.item summary { cursor: pointer; font-weight: 500; }
           <div class="mp-row" id="delAcct">
             <button class="btn ghost small" id="delAcctBtn" type="button" style="color:var(--bad)">حذف الحساب</button>
             <a class="btn ghost small" href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>
+            <a class="btn ghost small" href="/support.html" target="_blank" rel="noopener">الدعم</a>
+          </div>
+          <div class="mp-row">
+            <button class="btn ghost small" id="aiRevokeBtn" type="button" hidden>اسحب موافقة الذكاء الاصطناعي</button>
           </div>
         </section>
         <section class="mp-sec" id="mpTools">
@@ -4463,6 +4472,7 @@ async function sendVoice(blob) {
   const st = $('#voiceStatus');
   if (blob.size > 8 * 1024 * 1024) { st.className = 'status err'; st.textContent = voiceErr('audio_too_large'); return; }
   if (isGuest()) { needAccount(); st.className = 'status err'; st.textContent = 'تسجيل الصوت يحتاج حساب.'; return; }
+  if (!(await aiConsent())) { st.className = 'status err'; st.textContent = errText({ code: 'ai_declined' }); return; }
   st.className = 'status'; st.textContent = 'يحوّل الصوت لكلام…';
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -5811,6 +5821,38 @@ async function gatherScope(k, budget) {
   return { text, label, units, truncated };
 }
 
+/* ================= موافقة الذكاء الاصطناعي ================= */
+// قبل أول طلب لـ Claude أو لتحويل الصوت: نوضح شنو ينرسل ولمين، وما نرسل شي بدون موافقة.
+// (آبل تطلبها: إرشادات المراجعة ٥.١.٢، وقوقل في «أمان البيانات».) الموافقة تنحفظ على الجهاز، وتنسحب من القائمة.
+const AI_OK_KEY = 'meshkah.aiConsent';
+const aiConsented = () => { try { return localStorage.getItem(AI_OK_KEY) === '1'; } catch { return false; } };
+function setAiConsent(on) {
+  try { on ? localStorage.setItem(AI_OK_KEY, '1') : localStorage.removeItem(AI_OK_KEY); } catch { /* ignore */ }
+  const b = $('#aiRevokeBtn'); if (b) b.hidden = !aiConsented();
+}
+let aiAsking = null;
+function aiConsent() {
+  if (aiConsented()) return Promise.resolve(true);
+  if (aiAsking) return aiAsking;
+  aiAsking = new Promise(done => {
+    const close = ok => { veil.remove(); aiAsking = null; if (ok) setAiConsent(true); done(ok); };
+    const veil = el('div', { class: 'ai-ok-veil', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'aiOkH' },
+      el('div', { class: 'ai-ok' },
+        el('h3', { id: 'aiOkH', text: 'أدوات الذكاء الاصطناعي' }),
+        el('p', { text: 'التلخيص والتشكيل والأسئلة والبحث الذكي وميزان الشعر تشتغل بخدمات خارجية. لما تستخدمها:' }),
+        el('ul', null,
+          el('li', { text: 'النص اللي تختاره من الكتاب، أو صور صفحاته، ينرسل لشركة Anthropic (Claude) عشان تجهز الجواب.' }),
+          el('li', { text: 'تسجيل صوتك في ميزان الشعر ينرسل لشركة ElevenLabs عشان يتحول لكلام، وما نحفظه عندنا.' }),
+          el('li', { text: 'ما نرسل لهم إيميلك ولا ملاحظاتك.' })),
+        el('p', { class: 'hint', text: 'تقدر تسحب موافقتك من القائمة متى ما تبي، والتفاصيل في «سياسة الخصوصية» بالقائمة.' }),
+        el('div', { class: 'row' },
+          el('button', { class: 'btn primary', type: 'button', text: 'موافق', onclick: () => close(true) }),
+          el('button', { class: 'btn ghost', type: 'button', text: 'لا، شكراً', onclick: () => close(false) }))));
+    document.body.append(veil);
+    veil.querySelector('.btn.primary').focus();
+  });
+  return aiAsking;
+}
 /* ================= Claude (sample capability) ================= */
 function blobB64(blob) {
   return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
@@ -5818,6 +5860,7 @@ function blobB64(blob) {
 const ERR_RE = /\n?\[\[ERROR:([a-z_]+)\]\]\s*$/;
 async function callClaude(prompt, opts = {}) {
   if (isGuest()) { needAccount(); throw { code: 'guest' }; }
+  if (!(await aiConsent())) throw { code: 'ai_declined' };
   const { data: { session } } = await sb.auth.getSession();
   if (!session) throw { code: 'not_granted' };
   const body = { prompt, task: opts.task };
@@ -5858,6 +5901,7 @@ async function sampleLimits(sample) {
 }
 function errText(e) {
   const c = e && e.code;
+  if (c === 'ai_declined') return 'ما انرسل شي. هالأداة تحتاج موافقتك على إرسال النص لخدمة الذكاء الاصطناعي.';
   if (c === 'guest') return 'هالأداة تحتاج حساب. سوّ حساب من القائمة (☰) وبتنتقل له ملاحظاتك.';
   if (c === 'not_granted') return 'انتهى تسجيل دخولك. اطلع وادخل مرة ثانية.';
   if (c === 'rate_limited') return 'وصلت حد الاستخدام اليومي. جرّب بكرة.';
@@ -6552,6 +6596,8 @@ async function deleteAccount(e) {
   location.reload();
 }
 $('#delAcctBtn').addEventListener('click', askDeleteAccount);
+$('#aiRevokeBtn').hidden = !aiConsented();
+$('#aiRevokeBtn').addEventListener('click', () => { setAiConsent(false); toast('سحبت موافقتك. بنسألك مرة ثانية قبل أي أداة ذكاء اصطناعي.'); });
 /* ---- guest mode ----
    A guest reads the library with no account: no sign-in, nothing written to the database.
    Notes and reading places stay on this device (IndexedDB, owner «guest»). Claude and voice ask for an account.
