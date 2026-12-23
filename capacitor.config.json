@@ -2,7 +2,7 @@
   "appId": "app.meshkah",
   "appName": "مشكاة",
   "webDir": "www",
-  "backgroundColor": "#f3f5f2",
+  "backgroundColor": "#0e2a1d",
   "loggingBehavior": "debug",
   "server": {
     "androidScheme": "https"

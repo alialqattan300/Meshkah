@@ -6,7 +6,7 @@
 // ملفات الكتب نفسها والملاحظات ينحفظون في IndexedDB من الصفحة، مو هني.
 // ما يلمس طلبات Supabase ولا /api.
 // إذا تغيّر ملف في vendor، غيّر رقم SHELL_CACHE عشان ينحمل من جديد.
-const SHELL_CACHE = 'meshkah-shell-v4';
+const SHELL_CACHE = 'meshkah-shell-v5';
 const DATA_CACHE = 'meshkah-data-v1';
 const KEEP = [SHELL_CACHE, DATA_CACHE];
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon.png', '/icons/apple-touch-icon.png',
