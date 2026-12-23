@@ -2290,6 +2290,11 @@ function rawiLoad() {
   if (RAWI.loading) return RAWI.loading;
   $('#rawiStatus').textContent = 'يحمّل كتب الرجال…';
   RAWI.loading = fetch('/data/rawi.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(d => {
+    // the store app leaves out معجم رجال الحديث while its rights holder has not allowed it (see APP_HIDE)
+    if (APP_HIDE.cls.has('mujam_khoei') && window.MESHKAH_NATIVE) {
+      delete d.books.khoei;
+      for (const x of d.n) { delete x.kh; x.e = x.e.filter(e => e.b !== 'khoei'); }
+    }
     RAWI.data = d;
     RAWI.idx = d.n.map(x => ' ' + rawiNorm(x.name) + ' ');
     const bs = $('#rawiBook');
@@ -2847,6 +2852,24 @@ function biharRender() {
 }
 $('#biharBtn').addEventListener('click', biharImport);
 
+/* ================= كتب ما تنعرض في تطبيق المتجر =================
+   Books whose rights holders have not allowed them yet stay out of the store app (store-assets/book-rights.md);
+   the website shows every book. cls: the book keys of /data/classics (ids cls-<key>-vNNN); ids: other library ids.
+   The app reads /data/app-hidden.json from the site, so a book can come back without a new app version;
+   this copy is used until that file arrives, and must list the same books (tests/apphide checks it). */
+var APP_HIDE = { cls: new Set(["minhaj_khoei", "mujam_khoei", "ajwad_naini", "bayan_khoei", "ray_sadid", "ghayat_mamul", "masabih_usul", "risalatan_bada", "majma_rasail_khoei", "mudaraba_khoei", "mabani_takmila", "mabani_qisas", "mabani_qada", "mawarith_khoei", "muniyat_sail", "masail_khoei", "sirat_najat", "fiqh_adhar", "fiqh_muminat", "ijara_khoei", "ijtihad_khoei", "hajj_khoei", "khums_khoei", "zakat_khoei", "sawm_khoei", "musaqat_khoei", "minhaj_ruhani", "takmila_ruhani", "masail_ruhani", "manasik_ruhani", "minhaj_wahid", "manasik_wahid", "muqaddima_wahid", "hadith_subhani", "jami_ahkam", "taliqat_kharrazi", "arb1", "arb2", "adab_taff", "adab_muhsin", "majalis_ashura", "mukhtar_qasaid", "sharh_hadidi", "jami_ahadith", "shualat"]), ids: new Set(["b0f820b1a7716b2e144626fc7", "b0f820b1a7716b2e144626fc7-tsh", "b18c9e1f956523e8a6cb8f859", "b18c9e1f956523e8a6cb8f859-tsh", "b1a0e9020c9a0cafb04470dc9", "b48f5a90e6ddc4f1739f126e5", "b48f5a90e6ddc4f1739f126e5-tsh", "bd453969e6e7605c71201fd02", "bd453969e6e7605c71201fd02-tsh", "bddd42ee54e46abbc6e383564", "bddd42ee54e46abbc6e383564-tsh", "bf9820e0585226661d408b1ab", "bf9820e0585226661d408b1ab-tsh"]) };
+function appHidden(id) {
+  if (!window.MESHKAH_NATIVE || !id) return false;
+  if (APP_HIDE.ids.has(id)) return true;
+  const m = /^cls-(.+)-v\d{3}$/.exec(id);
+  return !!m && APP_HIDE.cls.has(m[1]);
+}
+if (window.MESHKAH_NATIVE) fetch('/data/app-hidden.json').then(r => r.ok ? r.json() : null).then(d => {
+  if (!d || !Array.isArray(d.cls) || !Array.isArray(d.ids)) return;
+  APP_HIDE.cls = new Set(d.cls); APP_HIDE.ids = new Set(d.ids);
+  if (S.lib) applyLibrary();
+}).catch(() => {});
+
 /* ================= hadith classics from OpenITI (التهذيب، الاستبصار، الوسائل…) ================= */
 // Same route as بحار الأنوار: page-numbered text per volume in /data/classics, uploaded once by the
 // library owner. Each volume gets a fixed id, so pressing the button again picks up where it stopped.
@@ -2855,7 +2878,7 @@ var clsId = v => `cls-${v.book}-v${String(v.vol).padStart(3, '0')}`;
 // a volume whose text was fixed after it was uploaded gets a higher "rev" in index.json and a new
 // file name, so the button uploads it again and every device downloads the new copy
 var clsPath = v => clsId(v) + (v.rev > 1 ? `.r${v.rev}` : '') + '.json';
-var clsTodo = v => { const b = S.books.get(clsId(v)); return !b || (v.rev > 1 && b.assetId !== clsPath(v)); };
+var clsTodo = v => { if (appHidden(clsId(v))) return false; const b = S.books.get(clsId(v)); return !b || (v.rev > 1 && b.assetId !== clsPath(v)); };
 async function clsIndex() {
   if (!CLS.index) {
     // the list changes whenever books are added: ask the network first (a query skips the offline copy), and use the saved copy only offline
@@ -4736,6 +4759,7 @@ function watchLibrary() {
 function applyLibrary() {
   const before = new Set(S.books.keys());
   for (const [id, m] of S.lib) {
+    if (appHidden(id)) continue;
     let b = S.books.get(id);
     if (!b) { const u = S.userState.get(id); b = blankMeta(u ? structuredClone(u) : { id }); b.id = id; S.books.set(id, b); }
     for (const k of LIB_FIELDS) if (m[k] !== undefined) b[k] = m[k];
@@ -4743,10 +4767,10 @@ function applyLibrary() {
   }
   for (const [id, b] of [...S.books]) {
     if (id === SAMPLE_ID) continue;
-    if (!S.lib.has(id) && !(Meta.canAdd && (b.pendingUpload || b.localOnly))) S.books.delete(id);
+    if (appHidden(id) || (!S.lib.has(id) && !(Meta.canAdd && (b.pendingUpload || b.localOnly)))) S.books.delete(id);
   }
   if (!Meta.canAdd) S.books.delete(SAMPLE_ID);
-  if (!Meta.canAdd && libLoaded && [...S.lib.keys()].some(id => !before.has(id)) && before.size) toast('انضاف كتاب جديد للمكتبة');
+  if (!Meta.canAdd && libLoaded && [...S.lib.keys()].some(id => !before.has(id) && !appHidden(id)) && before.size) toast('انضاف كتاب جديد للمكتبة');
   if ($('#readView').hidden) renderLibrary();
   if (Meta.canAdd) migrateLocal();
 }
