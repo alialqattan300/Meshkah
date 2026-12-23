@@ -6,11 +6,11 @@
 // ملفات الكتب نفسها والملاحظات ينحفظون في IndexedDB من الصفحة، مو هني.
 // ما يلمس طلبات Supabase ولا /api.
 // إذا تغيّر ملف في vendor، غيّر رقم SHELL_CACHE عشان ينحمل من جديد.
-const SHELL_CACHE = 'meshkah-shell-v3';
+const SHELL_CACHE = 'meshkah-shell-v4';
 const DATA_CACHE = 'meshkah-data-v1';
 const KEEP = [SHELL_CACHE, DATA_CACHE];
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon.png', '/icons/apple-touch-icon.png',
-  '/vendor/pdf.min.js', '/vendor/pdf.worker.min.js', '/vendor/jszip.min.js', '/vendor/supabase.js', '/privacy.html'];
+  '/vendor/pdf.min.js', '/vendor/pdf.worker.min.js', '/vendor/jszip.min.js', '/vendor/supabase.js', '/privacy.html', '/support.html'];
 
 self.addEventListener('install', (e) => {
   // كل ملف لحاله: لو واحد فشل، الباقي ينحفظ
@@ -54,7 +54,7 @@ self.addEventListener('fetch', (e) => {
           if (res.ok && url.pathname === '/') { const copy = res.clone(); caches.open(SHELL_CACHE).then((c) => c.put('/', copy)); }
           return res;
         })
-        .catch(() => caches.match(url.pathname === '/privacy.html' ? '/privacy.html' : '/'))
+        .catch(() => caches.match(['/privacy.html', '/support.html'].includes(url.pathname) ? url.pathname : '/'))
     );
     return;
   }

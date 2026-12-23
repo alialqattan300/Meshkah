@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'www');
-const ITEMS = ['index.html', 'privacy.html', 'manifest.webmanifest', 'icons', 'vendor', 'media'];
+const ITEMS = ['index.html', 'privacy.html', 'support.html', 'manifest.webmanifest', 'icons', 'vendor', 'media'];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
