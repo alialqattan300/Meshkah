@@ -13,7 +13,8 @@ android {
     defaultConfig {
         applicationId "app.meshkah"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        // رقم البناء ياخذه من GitHub (رقم التشغيل) عشان كل ملف يرفع لقوقل بلاي يكون أكبر من اللي قبله.
+        versionCode((System.getenv('MESHKAH_VERSION_CODE') ?: '1') as Integer)
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -22,8 +23,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // التوقيع: مفتاح الرفع (upload key) يجي من أسرار GitHub وقت البناء بس، وما ينحفظ بالمستودع.
+    def keystorePath = System.getenv('MESHKAH_KEYSTORE')
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('MESHKAH_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MESHKAH_KEY_ALIAS')
+                keyPassword System.getenv('MESHKAH_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystorePath) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

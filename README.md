@@ -52,8 +52,8 @@
 
 1. `npm install`
 2. `npm run app:sync` (يجهّز مجلد `www` وينسخه للمشروعين)
-3. أندرويد: `npx cap open android` ومن Android Studio: Build ← Generate Signed App Bundle. احفظ ملف مفتاح التوقيع وكلمته بمكان آمن، لأنه لو ضاع ما تقدر تحدّث التطبيق.
+3. أندرويد (بدون Android Studio): من تبويب Actions في GitHub ← Android ← Run workflow. يبني ملف AAB موقّع بمفتاح الرفع ويحطه بالنتيجة (Artifacts) عشان ترفعه في Play Console، ومعاه نسخة تجربة APK تركبها على جوالك. يحتاج أسرار المستودع المكتوبة بأول `.github/workflows/android.yml`. فعّل Play App Signing بأول رفع، واحفظ ملف مفتاح الرفع وكلماته بمكان آمن.
 4. آيفون (بدون ماك): من تبويب Actions في GitHub ← iOS ← Run workflow. يبني نسخة موقّعة على ماك سحابي ويرفعها لـ TestFlight. يحتاج أسرار المستودع المكتوبة بأول `.github/workflows/ios.yml`. وأي طلب دمج يغيّر التطبيق يتجرّب بناؤه لحاله بدون توقيع.
 
 الأيقونات وشاشة البداية: `python3 tools/app/make-icons.py` (يولّدها من `icons/icon-maskable-512.png`).
-رقم النسخة: `versionCode` و `versionName` في `android/app/build.gradle`، و `MARKETING_VERSION` و `CURRENT_PROJECT_VERSION` في مشروع Xcode. زيدهم مع كل رفع.
+رقم النسخة: `versionName` في `android/app/build.gradle` (و `versionCode` ياخذ رقم التشغيل من GitHub لحاله)، و `MARKETING_VERSION` و `CURRENT_PROJECT_VERSION` في مشروع Xcode. زيدهم مع كل رفع.
