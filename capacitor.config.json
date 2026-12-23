@@ -1,0 +1,17 @@
+{
+  "appId": "app.meshkah",
+  "appName": "مشكاة",
+  "webDir": "www",
+  "backgroundColor": "#f3f5f2",
+  "loggingBehavior": "debug",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Meshkah"
+  }
+}

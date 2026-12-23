@@ -1,6 +1,7 @@
 // Meshkah: checks before sign-up that an email's domain can receive mail,
 // so confirmation emails stop bouncing off typos and made-up domains.
 import { resolveMx, resolve4, resolve6 } from 'node:dns/promises';
+import { appCors, isAppOrigin } from './_cors.js';
 
 const EMAIL_RE = /^[^\s@]+@([^\s@]+\.[^\s@]+)$/;
 
@@ -21,11 +22,12 @@ async function hasAny(fn, domain) {
 }
 
 export default async function handler(req, res) {
+  if (appCors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ code: 'method_not_allowed' });
-  // Only the app's own sign-up form: JSON from the same site (other sites can't send JSON without CORS).
+  // Only the app's own sign-up form: JSON from the same site or the store app (other sites can't send JSON without CORS).
   if (!/^application\/json/i.test(req.headers['content-type'] || '')) return res.status(415).json({ code: 'invalid_request' });
   const origin = req.headers.origin;
-  if (origin && origin !== `https://${req.headers.host}` && origin !== `http://${req.headers.host}`) return res.status(403).json({ code: 'forbidden' });
+  if (origin && origin !== `https://${req.headers.host}` && origin !== `http://${req.headers.host}` && !isAppOrigin(origin)) return res.status(403).json({ code: 'forbidden' });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || '';
   if (tooMany(ip)) return res.status(429).json({ code: 'rate_limited' });
   const body = typeof req.body === 'string' ? safeJson(req.body) : req.body || {};

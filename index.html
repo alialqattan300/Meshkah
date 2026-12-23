@@ -8,6 +8,31 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1d5c57">
 <script>try { const t = localStorage.getItem('meshkah.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* ignore */ }</script>
+<script>
+// مشكاة داخل تطبيق المتجر (Capacitor): الواجهة محفوظة داخل التطبيق، و /data و /api تنجاب من الموقع.
+// على المتصفح هالسكربت ما يسوي شي.
+(() => {
+  const C = window.Capacitor;
+  const native = !!(C && C.isNativePlatform && C.isNativePlatform());
+  window.MESHKAH_NATIVE = native;
+  window.MESHKAH_REMOTE = 'https://meshkah-app.vercel.app';
+  window.MESHKAH_SITE = native ? window.MESHKAH_REMOTE + '/' : location.origin + location.pathname;
+  if (!native) return;
+  document.documentElement.classList.add('native-app');
+  const REMOTE = window.MESHKAH_REMOTE, DATA_CACHE = 'meshkah-data-v1', orig = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    if (typeof input !== 'string' || !(input.startsWith('/api/') || input.startsWith('/data/'))) return orig(input, init);
+    const url = REMOTE + input, get = !init || !init.method || init.method.toUpperCase() === 'GET';
+    // ملفات /data تنحفظ أول ما تنفتح وتتحدث بالخلفية، مثل sw.js بالموقع، عشان القراءة بدون نت
+    if (!get || !input.startsWith('/data/') || input.includes('?') || !window.caches) return orig(url, init);
+    return caches.open(DATA_CACHE).then(c => c.match(url).then(hit => {
+      const net = orig(url, init).then(res => { if (res.ok) c.put(url, res.clone()).catch(() => {}); return res; });
+      if (hit) { net.catch(() => {}); return hit; }
+      return net;
+    })).catch(() => orig(url, init));
+  };
+})();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مشكاة">
@@ -2110,6 +2135,7 @@ async function parsePacked(blob) {
 /* ================= download as a real .epub file ================= */
 const escXml = s => escHtml(s).replace(/'/g, '&apos;');
 function saveFile(blob, name) {
+  if (window.MESHKAH_NATIVE) return nativeShare({ blob, name });
   const a = el('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -3140,7 +3166,7 @@ function hadRender() {
     voc ? el('button', { class: 'btn small', text: HAD.plain ? 'بالتشكيل' : 'بدون تشكيل', onclick: () => { HAD.plain = !HAD.plain; hadRender(); } })
       : el('button', { class: 'btn small', text: 'شكّل', onclick: hadTashkeel }),
     el('button', { class: 'btn small', text: 'انسخ الحديث', onclick: () => { copyText($('#hadText').textContent + '\n' + hadCite(k.b, k.v, h.p, h.n)); toast('انسخ الحديث مع مصدره.'); } }),
-    el('button', { class: 'btn small', text: 'انسخ الرابط', onclick: () => { copyText(location.origin + location.pathname + '#hadith-' + hadId(k, h)); toast('انسخ رابط صفحة الحديث.'); } }),
+    el('button', { class: 'btn small', text: 'انسخ الرابط', onclick: () => { copyText(window.MESHKAH_SITE + '#hadith-' + hadId(k, h)); toast('انسخ رابط صفحة الحديث.'); } }),
     S.books && S.books.has(libId) && h.u >= 0 ? el('button', { class: 'btn small', text: 'افتح في الكتاب', onclick: () => hadOpenInBook(libId, h.u) }) : null,
     st);
   const srcN = h.x.length, rawN = h.r.length, cmpN = h.x.filter(x => x[1] !== 'meaning').length;
@@ -3202,7 +3228,8 @@ function hadPublish(k, h, voc) {
     el('h4', { text: 'المصادر' }), el('ul', null, cites.parts.map(c => el('li', { text: c }))),
     cites.meaning.length ? [el('h4', { text: 'وورد بمعناه في', style: 'margin-top:6px' }), el('ul', null, cites.meaning.slice(0, 6).map(c => el('li', { text: c })))] : null);
   const share = async () => {
-    if (navigator.share) { try { await navigator.share({ text: plain }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    if (window.MESHKAH_NATIVE) { if (await nativeShare({ text: plain })) return; }
+    else if (navigator.share) { try { await navigator.share({ text: plain }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     copyText(plain); toast('انسخ الحديث مع مصادره، الصقه وين ما تبي.');
   };
   return el('section', { class: 'hv-pub', 'aria-labelledby': 'hadPubH' },
@@ -3296,8 +3323,9 @@ async function hadPubImage(box, lead, body, cites) {
   box.append(el('img', { src: url, alt: 'صورة الحديث مع مصادره' }),
     tall ? el('p', { class: 'hint', style: 'margin-top:6px', text: 'الحديث طويل، فالصورة أطول من مقاس انستقرام.' }) : null,
     el('div', { class: 'row' },
+      window.MESHKAH_NATIVE ? el('button', { class: 'btn small primary', text: 'شارك أو احفظ الصورة', onclick: () => nativeShare({ blob, name }) }) :
       navigator.canShare && navigator.canShare({ files: [file] }) ? el('button', { class: 'btn small primary', text: 'شارك الصورة', onclick: async () => { try { await navigator.share({ files: [file] }); } catch { /* closed */ } } }) : null,
-      el('a', { class: 'btn small', href: url, download: name, text: 'نزّل الصورة' })));
+      window.MESHKAH_NATIVE ? null : el('a', { class: 'btn small', href: url, download: name, text: 'نزّل الصورة' })));
 }
 function hadSources(panel, h) {
   if (!h.x.length) { panel.append(el('p', { class: 'hint', text: 'ما لقيت هالحديث في كتب الحديث الثانية. يمكن ورد بلفظ مختلف كثير، أو في كتب مو موجودة هني.' })); return; }
@@ -6470,7 +6498,7 @@ async function authSubmit() {
   st.textContent = kind === 'up' ? 'يسوي الحساب…' : 'يدخل…';
   $('#authGo').disabled = true;
   const { data, error } = kind === 'up'
-    ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
+    ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.MESHKAH_SITE } })
     : await sb.auth.signInWithPassword({ email, password });
   $('#authGo').disabled = false;
   if (error) {
@@ -6497,7 +6525,7 @@ $('#otpCode').addEventListener('input', e => { const v = otpClean(e.target.value
 $('#sentResend').addEventListener('click', async e => {
   const b = e.currentTarget, st = $('#sentStatus');
   b.disabled = true; st.className = 'status'; st.textContent = 'يرسل…';
-  const { error } = await sb.auth.resend({ type: 'signup', email: $('#sentTo').textContent, options: { emailRedirectTo: location.origin + location.pathname } });
+  const { error } = await sb.auth.resend({ type: 'signup', email: $('#sentTo').textContent, options: { emailRedirectTo: window.MESHKAH_SITE } });
   b.disabled = false;
   if (error) { st.className = 'status err'; st.textContent = AUTH_ERR(error.message || ''); }
   else { st.textContent = 'انرسل رمز جديد. استخدم الرمز اللي في آخر رسالة.'; $('#otpCode').value = ''; $('#otpCode').focus(); }
@@ -6627,20 +6655,53 @@ function showSync() {
   sync.dataset.mode = Meta.mode;
   sync.textContent = isGuest() ? 'ملاحظاتك ومكانك محفوظة على هالجهاز بس. سوّ حساب عشان تطلع لك على كل أجهزتك.' : S.offline ? 'بدون نت الحين: ملاحظاتك تنحفظ على جهازك وتطلع لحسابك لما يرجع النت' : Meta.cloudFailed ? 'ما قدرت أتصل بحسابك الحين' : 'ملاحظاتك ومكانك محفوظة في حسابك، وتطلع لك على كل أجهزتك';
 }
+/* ================= تطبيق المتجر (Capacitor) ================= */
+// المشاركة والحفظ: WebView أندرويد ما فيه navigator.share ولا تنزيل ملفات، فنستخدم مشاركة الجهاز نفسه.
+function capPlugin(name) {
+  const C = window.Capacitor;
+  return C && ((C.Plugins && C.Plugins[name]) || (C.registerPlugin && C.registerPlugin(name)));
+}
+async function nativeShare({ text, blob, name }) {
+  const Share = capPlugin('Share');
+  if (!Share) { if (text) copyText(text); return false; }
+  try {
+    if (blob) {
+      const Filesystem = capPlugin('Filesystem');
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+      const { uri } = await Filesystem.writeFile({ path: name, data, directory: 'CACHE' });
+      await Share.share({ title: name, files: [uri] });
+    } else {
+      await Share.share({ text });
+    }
+    return true;
+  } catch (e) {
+    if (/cancel/i.test(String(e && e.message))) return true;
+    if (text) copyText(text);
+    toast('ما قدرت أفتح المشاركة. ' + errText(e));
+    return false;
+  }
+}
+if (window.MESHKAH_NATIVE) {
+  // صفحة الخصوصية تنفتح بنفس التطبيق (فيها زر رجوع)، مو بنافذة جديدة
+  document.querySelectorAll('a[target="_blank"][href^="/"]').forEach(a => a.removeAttribute('target'));
+  // زر الرجوع بأندرويد: يرجع خطوة بالتطبيق، ومن الصفحة الرئيسية يطلع منه
+  const App = capPlugin('App');
+  if (App) App.addListener('backButton', ({ canGoBack }) => { if (canGoBack) history.back(); else App.exitApp(); });
+}
 boot();
 </script>
 <script>
 // إذا الموقع تحدّث والصفحة مفتوحة من قبل (خاصة التطبيق المثبّت)، نعرض زر يحمّل النسخة الجديدة
 let pageTag = null;
 const siteTag = () => fetch('/', { method: 'HEAD', cache: 'no-store' }).then(r => r.headers.get('etag') || r.headers.get('last-modified')).catch(() => null);
-siteTag().then(t => { pageTag = t; });
+if (!window.MESHKAH_NATIVE) siteTag().then(t => { pageTag = t; });
 async function checkNewVersion() {
   const t = await siteTag();
   if (!t || !pageTag || t === pageTag || $('#newVersion')) return;
   document.body.append(el('button', { id: 'newVersion', class: 'btn primary', type: 'button', text: 'فيه نسخة جديدة من الموقع، اضغط للتحديث',
     style: 'position:fixed;inset-inline:16px;bottom:16px;z-index:50', onclick: () => location.reload() }));
 }
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !window.MESHKAH_NATIVE) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
       // التطبيق المثبّت يبقى مفتوح أيام: كل ما رجع له المستخدم يشيك على نسخة جديدة

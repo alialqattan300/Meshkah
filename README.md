@@ -39,3 +39,21 @@
 | `MIDAD_MODEL` | لا | الموديل. الافتراضي `claude-opus-5-5`. |
 
 رابط Supabase والمفتاح العام مكتوبين كمان في `index.html` (ثابتين `SB_URL` و `SB_KEY`).
+
+## تطبيق المتجر (أندرويد وآيفون)
+
+التطبيق مغلّف بـ Capacitor، ومعرّفه `app.meshkah` (ما يتغير بعد أول رفع للمتاجر).
+
+- واجهة الموقع (`index.html` و `vendor` والأيقونات وفيديو الشرح) تنحط داخل التطبيق، فيفتح بدون نت.
+- ملفات `/data` و `/api` يجيبها التطبيق من الموقع `https://meshkah-app.vercel.app` (المتغير `MESHKAH_REMOTE` بأول `index.html`)، فالكتب الجديدة توصل بدون تحديث التطبيق. أي تعديل على الواجهة نفسها يحتاج نسخة جديدة بالمتجر.
+- `api/_cors.js` يسمح للتطبيق (`https://localhost` بأندرويد و `capacitor://localhost` بآيفون) يكلّم الـ API.
+
+البناء (يحتاج Node 24 أو أحدث):
+
+1. `npm install`
+2. `npm run app:sync` (يجهّز مجلد `www` وينسخه للمشروعين)
+3. أندرويد: `npx cap open android` ومن Android Studio: Build ← Generate Signed App Bundle. احفظ ملف مفتاح التوقيع وكلمته بمكان آمن، لأنه لو ضاع ما تقدر تحدّث التطبيق.
+4. آيفون: يحتاج Xcode على ماك أو بناء سحابي.
+
+الأيقونات وشاشة البداية: `python3 tools/app/make-icons.py` (يولّدها من `icons/icon-maskable-512.png`).
+رقم النسخة: `versionCode` و `versionName` في `android/app/build.gradle`، و `MARKETING_VERSION` و `CURRENT_PROJECT_VERSION` في مشروع Xcode. زيدهم مع كل رفع.
