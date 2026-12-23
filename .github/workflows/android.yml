@@ -51,6 +51,8 @@ jobs:
           java-version: 21
           cache: gradle
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - run: npm ci
       - run: npm run app:www && npx cap sync android
       - name: Build debug APK and unsigned release bundle
@@ -97,6 +99,8 @@ jobs:
           java-version: 21
           cache: gradle
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - run: npm ci
       - run: npm run app:www && npx cap sync android
       - name: Write the upload key
