@@ -1952,7 +1952,6 @@ function renderHome(all) {
       el('span', { class: 'hr-b', text: recent[0].title + (where ? ' · ' + where : '') })));
     box.append(homeRow('كمّل القراءة', recent, 0, null, true, true));
   }
-  if (!S.offline) box.append(homeTopics()); // the narrations come from the network
   for (const c of CATS) {
     const list = all.filter(b => catOf(b) === c).sort(byAlpha);
     if (list.length) box.append(homeRow(c, list.slice(0, HOME_MAX), list.length, () => homeOpen(c)));
@@ -1961,6 +1960,7 @@ function renderHome(all) {
   if (none.length) box.append(canAdd()
     ? homeRow('بدون قسم', none.slice(0, HOME_MAX), none.length, () => homeOpen('none'))
     : homeRow('كتب ثانية', none, none.length));
+  if (!S.offline) box.prepend(homeTopics()); // right under the search box; the narrations come from the network
   box.append(el('button', { type: 'button', class: 'btn home-all', onclick: () => { homeGrid = true; renderLibrary(); } }, `اعرض كل الكتب (${num(all.length)})`));
 }
 // A converted PDF and its text version ("<id>-tsh") show as one book with two views.
