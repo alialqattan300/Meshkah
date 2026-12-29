@@ -221,6 +221,9 @@ button { cursor: pointer; }
 .hb-more { aspect-ratio: 2 / 3; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); font-weight: 600; font-size: 18px; color: var(--accent); }
 .hb-more span { font-size: 12px; font-weight: 400; color: var(--muted); }
 .home-all { align-self: center; }
+.htopics .chips { gap: 8px; }
+.htopics .chips button { min-height: 40px; padding: 4px 16px; font-size: 15px; color: var(--ink); }
+.htopics .chips button:hover { border-color: var(--accent); color: var(--accent); }
 @media (min-width: 761px) { .hstrip { --cw: 118px; } }
 
 /* ---------- Sections & poetry scale ---------- */
@@ -1815,7 +1818,7 @@ function libTextShow() {
       box.append(el('button', { type: 'button', class: 'hv-src', onclick: () => hadOpen(r.id) },
         el('span', { class: 't', text: hadName(r.b) }), el('span', { class: 'c', text: `ج${hadNum(r.v)} ص${hadNum(r.p)} ح${hadNum(r.n)}` }), snip));
     }
-    const allHad = mode => { qhAdd(LT.q); HSR.q = LT.q; HSR.mode = mode; HSR.books = null; HSR.rows = []; hadSearchOpen(); hadSearchRun(0); };
+    const allHad = async mode => { qhAdd(LT.q); HSR.q = LT.q; HSR.mode = mode; HSR.books = null; HSR.rows = []; await hadSearchOpen(); hadSearchRun(0); }; // the view must be there before the search writes in it
     box.append(el('div', { class: 'lt-acts' },
       LT.hadTotal > LT.had.length ? el('button', { type: 'button', class: 'btn', text: `اعرض كل الأحاديث (${num(LT.hadTotal)})`, onclick: () => allHad(LT.hadMode) }) : null,
       el('button', { type: 'button', class: 'btn', text: `ابحث عن «${LT.q}» كموضوع`, title: 'أبواب الموضوع في كتب الحديث، والروايات اللي ذكرته في أبواب ثانية', onclick: () => allHad('topic') })));
@@ -1903,6 +1906,31 @@ function homeRow(title, list, total, onAll, withPos, removable) {
       ...(more ? [el('li', {}, el('button', { type: 'button', class: 'hb hb-more', onclick: onAll }, `+${num(total - list.length)}`, el('span', { text: 'اعرض الكل' })))] : [])]));
 }
 function homeOpen(c) { pickCat(c); $('#libView').scrollTo({ top: 0 }); }
+// «مواضيع مقترحة»: a few topics of the hadith topic search, others every day so that each one gets its turn.
+const HOME_TOPICS = 6;
+function topicsOfDay(names, day) {
+  const n = names.length; if (n <= HOME_TOPICS) return names;
+  let step = Math.round(n * .382); // a step with no common factor walks through every topic before one repeats
+  const gcd = (a, b) => b ? gcd(b, a % b) : a; while (gcd(step, n) !== 1) step++;
+  return Array.from({ length: HOME_TOPICS }, (_, i) => names[(day * HOME_TOPICS + i) * step % n]);
+}
+async function openTopic(t) { // '' opens the list of all topics
+  HSR.q = t; HSR.mode = 'topic'; HSR.books = null; HSR.rows = []; HTP.tab = 'hadith';
+  await hadSearchOpen(true, false);
+  if (t) hadSearchRun(0);
+}
+function homeTopics() {
+  const sec = el('section', { class: 'hrow htopics', 'aria-label': 'مواضيع مقترحة', hidden: true });
+  const fill = topics => {
+    const names = Object.keys(topics), now = new Date();
+    sec.append(el('div', { class: 'hrow-h' }, el('h2', { text: 'مواضيع مقترحة' }),
+      el('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'كل المواضيع', onclick: () => openTopic('') }, 'الكل ›')),
+      el('div', { class: 'chips' }, topicsOfDay(names, Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5)).map(t => el('button', { type: 'button', text: t, onclick: () => openTopic(t) }))));
+    sec.hidden = false;
+  };
+  if (HTP.topics) fill(HTP.topics); else hadTopicList().then(fill).catch(() => {}); // the home page is fine without it
+  return sec;
+}
 function renderHome(all) {
   const box = $('#home'); box.textContent = '';
   if (homeIO) homeIO.disconnect();
@@ -1932,6 +1960,7 @@ function renderHome(all) {
   if (none.length) box.append(canAdd()
     ? homeRow('بدون قسم', none.slice(0, HOME_MAX), none.length, () => homeOpen('none'))
     : homeRow('كتب ثانية', none, none.length));
+  if (!S.offline) box.prepend(homeTopics()); // right under the search box; the narrations come from the network
   box.append(el('button', { type: 'button', class: 'btn home-all', onclick: () => { homeGrid = true; renderLibrary(); } }, `اعرض كل الكتب (${num(all.length)})`));
 }
 // A converted PDF and its text version ("<id>-tsh") show as one book with two views.
@@ -3587,7 +3616,7 @@ ${h.t}
 
 /* ---- البحث في الأحاديث: full-text search in Supabase (table midad_hadith), filled once by the admin button */
 var HSR = { q: '', mode: 'topic', books: null, rows: [], total: 0, busy: false, running: false, stop: false, missing: null };
-async function hadSearchOpen(push = true) {
+async function hadSearchOpen(push = true, focus = true) {
   const v = $('#hadView'), body = $('#hadBody');
   try { await hadIndex(); } catch { /* the book names fall back to their keys */ }
   if (push) { try { history.pushState({ hsearch: 1 }, '', '#hadith-search'); HAD.pushed = true; } catch { /* ignore */ } }
@@ -3611,7 +3640,7 @@ async function hadSearchOpen(push = true) {
     form, el('div', { class: 'qhist', id: 'hsHist', hidden: true }), el('div', { class: 'hs-opts' }, modeChips, bookChips),
     el('div', { class: 'status', id: 'hsStatus', role: 'status' }), el('div', { class: 'hs-terms', id: 'hsTerms' }), el('div', { class: 'hs-res', id: 'hsRes' }));
   hadSearchShow(); qhRedraw();
-  if (!HSR.q) setTimeout(() => input.focus(), 60);
+  if (!HSR.q && focus) setTimeout(() => input.focus(), 60);
 }
 async function hadSearchRun(off) {
   if (HSR.mode === 'topic') return hadTopicRun(off);
@@ -3658,13 +3687,17 @@ function hadSearchShow() {
    mentions it in other chapters. The wordings of a topic come from data/hadith/topics.json, or from Claude
    for any other topic; without Claude the topic's own words are used. */
 var HTP = { rows: null, topics: null, made: new Map(), cur: null, seq: 0, inCh: 0, tab: 'hadith' };
+const hadFile = async f => { const r = await fetch('/data/hadith/' + f); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
+async function hadTopicList() { // the ready topics alone: the home page needs no chapters
+  if (!HTP.topics) HTP.topics = await hadFile('topics.json');
+  return HTP.topics;
+}
 async function hadTopicData() {
   if (HTP.rows) return;
-  const get = async f => { const r = await fetch('/data/hadith/' + f); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
-  const [ch, topics, same] = await Promise.all([get('chapters.json'), get('topics.json'), get('homographs.json')]);
+  const [ch, , same] = await Promise.all([hadFile('chapters.json'), hadTopicList(), hadFile('homographs.json')]);
   const rows = [];
   for (const b of HAD_ORDER) for (const c of ch[b] || []) rows.push({ b, v: c[0], i0: c[1], i1: c[2], t: c[3], w: null });
-  HTP.topics = topics; HTP.same = same; HTP.rows = rows;
+  HTP.same = same; HTP.rows = rows;
 }
 // the forms a word can take in a chapter title: without و ف ب ل ك and «ال», and without common endings
 function hadForms(w) {
@@ -3693,11 +3726,12 @@ function hadTitleHas(words, term) { // every word of the term, close to each oth
   if (at.some(a => !a.length)) return false;
   return at[0].some(i => at.every(a => a.some(j => Math.abs(j - i) <= term.length + 2)));
 }
-function hadChapters(titles) {
-  const terms = titles.map(hadTitleTerm).filter(t => t.length);
+// `exact` are whole chapter titles, for a title too short to look for in others («باب الحلم» and «يبلغ الحلم»)
+function hadChapters(titles, exact = []) {
+  const terms = titles.map(hadTitleTerm).filter(t => t.length), whole = new Set(exact.map(norm));
   return HTP.rows.filter(c => {
     if (!c.w) c.w = hadRaw(c.t).map(hadWordForms);
-    return terms.some(t => hadTitleHas(c.w, t));
+    return whole.has(norm(c.t)) || terms.some(t => hadTitleHas(c.w, t));
   });
 }
 function hadChapterOf(r) { return HTP.rows.find(c => c.b === r.b && c.v === r.v && r.i >= c.i0 && r.i <= c.i1); }
@@ -3730,8 +3764,10 @@ async function hadTopicTerms(q) {
   let x = null;
   const same = hadSame(bare);
   if (same) x = { senses: same.map(m => m.topic ? { ...m, ...HTP.topics[m.topic] } : m) };
-  if (!x) for (const [name, d] of Object.entries(HTP.topics)) {
-    if (norm(name) === bare || d.t.some(t => norm(t) === bare)) { x = { senses: [{ t: [q, ...d.t], p: [q, ...d.p] }] }; break; }
+  if (!x) { // a topic by its name first, then by one of its wordings («ليلة القدر» is also in «فضل شهر رمضان»)
+    const all = Object.entries(HTP.topics), m = all.find(([name]) => norm(name) === bare) || all.find(([, d]) => d.t.some(t => norm(t) === bare));
+    // `own`: the name alone also means other things («الحلم»), so only the topic's own wordings are looked for
+    if (m) x = { senses: [m[1].own ? { ...m[1] } : { ...m[1], t: [q, ...m[1].t], p: [q, ...m[1].p] }] };
   }
   if (!x) { try { x = JSON.parse(localStorage.getItem('meshkah.topic2.' + key)); } catch { x = null; } }
   if (!x) {
@@ -3770,7 +3806,7 @@ async function hadTopicRun(off) {
       const all = await hadTopicTerms(q), x = { ...all.senses[all.pick], plain: all.plain };
       if (seq !== HTP.seq) return;
       const clean = p => p.split(/\s+/).map(w => [norm(w), w.endsWith('*')]).filter(([w]) => w.length > 1).map(([w, any]) => w + (any ? '*' : '')).join(' ');
-      HTP.cur = { q, x, all, chapters: hadChapters(x.t).slice(0, 800), phrases: [...new Set(x.p.map(clean).filter(Boolean))].slice(0, 40) };
+      HTP.cur = { q, x, all, chapters: hadChapters(x.t, x.e).slice(0, 800), phrases: [...new Set(x.p.map(clean).filter(Boolean))].slice(0, 40) };
       const cur = HTP.cur; cur.rx = new RegExp(' (?:' + cur.phrases.map(p => p.split(' ').map(w => '[وفبلك]?' + (w.endsWith('*') ? w.slice(0, -1) + '\\S*' : w)).join(' ')).join('|') + ') ');
       if (HTP.tab === 'books') bksRun(0);
     }
@@ -3805,7 +3841,7 @@ function hadTopicShow(st, out) {
   st.textContent = HSR.total ? `لقيت ${num(HSR.total)} رواية${HTP.inCh && other ? `: ${num(HTP.inCh)} من أبواب في الموضوع، و${num(other)} ذكرته في أبواب ثانية` : ''}. الرواية الوحدة ممكن تتكرر في أكثر من كتاب.` : 'ما لقيت روايات في هالموضوع. جرّب كلمة ثانية قريبة منه.';
   if (cur.x.plain) terms.append(el('p', { class: 'hint', text: 'ما قدرت أجيب المرادفات من Claude الحين، فالبحث بكلماتك بس.' }));
   terms.append(el('details', {}, el('summary', { text: 'الكلمات اللي بحثت عنها' }),
-    el('p', { class: 'hint', text: 'في عناوين الأبواب: ' + [...new Set(cur.x.t)].join('، ') }),
+    el('p', { class: 'hint', text: 'في عناوين الأبواب: ' + [...new Set([...cur.x.t, ...(cur.x.e || [])])].join('، ') }),
     el('p', { class: 'hint', text: 'في نص الروايات: ' + cur.phrases.map(p => p.replace(/\*/g, '…')).join('، ') })));
   const marks = cur.phrases.flatMap(p => p.split(' ')).filter(w => w.length > 2 && !HAD_STOP.has(w));
   const exact = new Set(marks.filter(w => !w.endsWith('*'))), starts = marks.filter(w => w.endsWith('*')).map(w => w.slice(0, -1));
