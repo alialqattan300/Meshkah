@@ -1,0 +1,136 @@
+# مشكاة — بناء نسخة أندرويد على GitHub (بدون Android Studio).
+#
+# فيه مهمتين:
+# 1) «تجربة البناء» (check): تشتغل لحالها على أي طلب دمج يغيّر ملفات التطبيق.
+#    تبني نسخة تجربة (APK) ونسخة المتجر بدون توقيع، عشان تتأكد إن المشروع ينبني.
+#    نسخة التجربة تنحفظ بالنتيجة (Artifacts) وتقدر تنزلها وتركبها على جوالك.
+# 2) «ابنِ ملف قوقل بلاي» (release): تشغّلها أنت من تبويب Actions ← Android ← Run workflow.
+#    تبني ملف AAB موقّع بمفتاح الرفع، وتحطه بالنتيجة (Artifacts) عشان ترفعه بنفسك في Play Console.
+#    تحتاج أسرار المستودع هذي (Settings ← Secrets and variables ← Actions):
+#      ANDROID_KEYSTORE_B64       ملف المفتاح upload-key.jks محوّل لنص base64
+#      ANDROID_KEYSTORE_PASSWORD  كلمة سر ملف المفتاح
+#      ANDROID_KEY_ALIAS          اسم المفتاح داخل الملف (مثلاً upload)
+#      ANDROID_KEY_PASSWORD       كلمة سر المفتاح نفسه
+#    رقم البناء (versionCode) ياخذ رقم التشغيل تلقائياً، ورقم النسخة من versionName بملف android/app/build.gradle.
+name: Android
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'tools/app/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: تجربة البناء (بدون توقيع)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: npm ci
+      - run: npm run app:www && npx cap sync android
+      - name: Build debug APK and unsigned release bundle
+        working-directory: android
+        env:
+          MESHKAH_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --no-daemon assembleDebug bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meshkah-test-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  release:
+    name: ابنِ ملف قوقل بلاي
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KS" ]  || missing="$missing ANDROID_KEYSTORE_B64"
+          [ -n "$KSP" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KA" ]  || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KP" ]  || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::ناقص أسرار المستودع:$missing (شوف ملف android-steps)"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: npm ci
+      - run: npm run app:www && npx cap sync android
+      - name: Write the upload key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$KS" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/keys/upload.jks"
+      - name: Build signed bundle (AAB)
+        working-directory: android
+        env:
+          MESHKAH_VERSION_CODE: ${{ github.run_number }}
+          MESHKAH_KEYSTORE: ${{ runner.temp }}/keys/upload.jks
+          MESHKAH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MESHKAH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MESHKAH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease assembleDebug
+      - name: Check the signature
+        run: |
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$aab" | tail -3
+          jarsigner -verify "$aab" | grep -q "jar verified"
+          mkdir -p out
+          cp "$aab" "out/meshkah-${{ github.run_number }}.aab"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/meshkah-test-${{ github.run_number }}.apk"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meshkah-play-${{ github.run_number }}
+          path: out/
+          retention-days: 30

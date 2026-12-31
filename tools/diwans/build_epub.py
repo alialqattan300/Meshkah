@@ -39,6 +39,9 @@ for name in pages:
             chapters.append({'title': h, 'body': [f'<h2 class="ttl">{esc(h)}</h2>']})
             continue
         ch = chapters[-1]
+        if s.startswith('### '):  # subheading inside a chapter
+            ch['body'].append(f'<h3 class="ttl">{esc(s[4:].strip())}</h3>')
+            continue
         if '|||' in s:
             parts = [x.strip() for x in s.split('|||')]
             a, b = parts[0], parts[1]

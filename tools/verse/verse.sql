@@ -101,7 +101,8 @@ begin
     order by o.ex desc, (pri is not null and o.bk = any(pri)) desc, o.sc desc, o.bk, o.u;
 end $function$;
 
-grant execute on function public.midad_verse_find(text, text[], text[], integer, integer) to anon, authenticated;
+revoke execute on function public.midad_verse_find(text, text[], text[], integer, integer) from anon, public;
+grant execute on function public.midad_verse_find(text, text[], text[], integer, integer) to authenticated;
 
 -- the index for the search above (built once; new pages go into it by themselves)
 create index if not exists midad_pages_vfts on public.midad_pages using gin (to_tsvector('simple', public.midad_vnorm(t)));
